@@ -12,11 +12,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Build debug APK
-        uses: gradle/gradle-build-action@v3
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
-          arguments: assembleDebug -PbackendUrl="${{ vars.BACKEND_URL }}"
+      - name: Build debug APK
+        run: gradle assembleDebug -PbackendUrl="${{ vars.BACKEND_URL }}"
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
