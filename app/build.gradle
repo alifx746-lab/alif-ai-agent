@@ -1,0 +1,17 @@
+plugins {
+    id 'com.android.application'
+}
+def backendUrl = project.findProperty("backendUrl") ?: "https://YOUR_BACKEND_URL"
+android {
+    namespace 'com.alif.aiagent'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.alif.aiagent'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+        buildConfigField 'String', 'BACKEND_URL', '"' + backendUrl.replace('"', '') + '"'
+    }
+    buildFeatures { buildConfig true }
+}
