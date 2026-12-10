@@ -1,76 +1,68 @@
-# Alif AI Agent — Android Termux Starter
+# Alif AI Agent — বাংলা AI Assistant
 
-এটি Android/Termux-এ চালানোর জন্য একটি personal AI assistant starter project। Gemini API দিয়ে উত্তর তৈরি করে; API key শুধু Node.js backend-এর `.env` ফাইলে থাকে।
+Alif AI Agent হলো একটি বাংলা-প্রথম AI assistant starter। এতে chat, user-managed memory, task list ও AI planner আছে। AI response-এর জন্য Google Gemini API ব্যবহার হয়।
 
 ## ফিচার
-- বাংলা-প্রথম AI chat
-- সাম্প্রতিক কথোপকথন একই সেশনে পাঠানো
-- ব্যবহারকারী নিজে যোগ/মুছতে পারে এমন local memory
-- Backend-এ API key রাখা
-- Basic request rate limit ও Helmet security headers
-- Mobile-friendly web UI
+- বাংলা AI chat এবং সাম্প্রতিক কথোপকথনের context
+- Memory note যোগ/মুছে ফেলা
+- Task Manager: কাজ যোগ, সম্পন্ন/অসম্পন্ন এবং মুছে ফেলা
+- AI Planner: লক্ষ্য থেকে ধাপে ধাপে পরিকল্পনা
+- Mobile-friendly web interface
+- Android WebView wrapper project
+- GitHub Actions Node.js test ও Android APK build workflow
 
-## প্রয়োজন
-- Android + Termux
-- Internet
-- Google AI Studio API key
-- Node.js 20 বা তার পরের LTS সংস্করণ
+## গুরুত্বপূর্ণ স্থাপত্য
+- Node.js/Express backend আলাদাভাবে host করতে হবে।
+- Gemini API key শুধু backend-এর .env বা hosting provider-এর secret-এ থাকবে।
+- Android APK হলো WebView client; APK একা backend বা AI model চালায় না।
+- Android build-এর জন্য GitHub repository-তে Actions enabled থাকতে হবে এবং BACKEND_URL variable/secret-এ deployed backend-এর HTTPS URL দিতে হবে।
 
-## Termux-এ ইনস্টল
-
-```bash
-pkg update && pkg upgrade -y
-pkg install nodejs-lts nano -y
-node -v
-npm -v
-```
-
-ZIP extract করে project folder-এ ঢুকুন। উদাহরণ:
+## Backend চালানো
+Node.js 20+ প্রয়োজন।
 
 ```bash
-cd ~/storage/downloads
-unzip alif-ai-agent.zip
-cd alif-ai-agent
 npm install
 cp .env.example .env
-nano .env
 ```
 
-`.env` ফাইলে `GEMINI_API_KEY=`-এর পরে নিজের API key বসান। key কাউকে পাঠাবেন না এবং public GitHub repository-তে দেবেন না। Save: `CTRL+O`, Enter; Exit: `CTRL+X`.
-
-## API key তৈরি
-1. https://aistudio.google.com/apikey খুলুন।
-2. Google account দিয়ে sign in করুন।
-3. API key তৈরি করে কপি করুন।
-4. `.env` ফাইলে key বসান।
-
-API usage-এর free tier, model access ও limits পরিবর্তন হতে পারে। Google AI Studio-তে বর্তমান Usage/Limits দেখুন।
-
-## চালু করা
+.env ফাইলে GEMINI_API_KEY, GEMINI_MODEL, PORT ও HOST সেট করুন। API key কখনো GitHub-এ commit করবেন না।
 
 ```bash
 npm start
 ```
 
-Termux-এ একই ফোনে browser খুলুন:
+Browser-এ http://localhost:3000 খুলুন। Public hosting-এ deploy করলে HTTPS ব্যবহার করুন। Hosting platform-এ GEMINI_API_KEY environment variable হিসেবে সেট করুন।
 
-`http://127.0.0.1:3000`
+## API endpoints
+| Method | Endpoint | কাজ |
+|---|---|---|
+| GET | /api/status | Server ও AI config status |
+| POST | /api/chat | AI chat |
+| GET/POST | /api/memory | Memory list / add |
+| DELETE | /api/memory/:id | Memory delete |
+| GET/POST | /api/tasks | Task list / add |
+| PATCH | /api/tasks/:id | Task update |
+| DELETE | /api/tasks/:id | Task delete |
+| POST | /api/plan | AI plan তৈরি |
 
-বন্ধ করতে Termux-এ `CTRL+C` চাপুন।
+## Android APK তৈরি
+1. Backend HTTPS URL deploy করুন।
+2. GitHub repository → Settings → Secrets and variables → Actions খুলুন।
+3. Repository variable BACKEND_URL তৈরি করে backend URL দিন।
+4. Actions tab → Build Android APK → Run workflow চাপুন।
+5. Workflow শেষ হলে Artifacts থেকে alif-ai-agent-debug-apk ডাউনলোড করুন।
 
-## সমস্যা হলে
-- `API key সেট করা হয়নি`: `.env` ফাইলে key আছে কি না দেখুন।
-- `API key invalid`: AI Studio থেকে নতুন key তৈরি করে `.env` আপডেট করুন।
-- `model not found`: `.env`-এর `GEMINI_MODEL`-এ আপনার API key-তে উপলভ্য model ID বসান।
-- `npm install` error: `node -v` দিয়ে Node version পরীক্ষা করুন; Node 20+ ব্যবহার করুন।
-- `EACCES`: shared storage-এর ভিতরে npm install না করে Termux home (`~/`) folder-এ project রাখুন।
+BACKEND_URL না দিলে build placeholder URL দিয়ে সফল হতে পারে, কিন্তু APK বাস্তব backend-এ সংযোগ করবে না।
 
-## নিরাপত্তা
-- `.env` কখনো শেয়ার করবেন না।
-- API key chat message, screenshot বা GitHub-এ দেবেন না।
-- Free tier-এও rate limit ও usage restriction থাকতে পারে; billing চালু করার আগে অভিভাবকের সঙ্গে আলোচনা করুন।
-- এই starter project ফোনের ফাইল, SMS, contacts বা অন্য অ্যাপ নিজে থেকে পড়তে/নিয়ন্ত্রণ করতে পারে না।
-- Memory local `data/memory.json` ফাইলে থাকে। এটি sensitive তথ্যের জন্য নয়।
+## নিরাপত্তা ও সীমাবদ্ধতা
+- API key, password, OTP বা private token frontend/APK-তে রাখবেন না।
+- .env এবং data files Git ignore করা আছে।
+- Memory ও Task JSON file-এ server disk-এ থাকে; ephemeral hosting-এ restart/deploy হলে data হারাতে পারে। Production-এ persistent storage/database দরকার।
+- Planner কেবল পরিকল্পনা তৈরি করে; নিজে থেকে social media-তে পোস্ট বা ফোনের অন্য অ্যাপ নিয়ন্ত্রণ করে না।
+- Android wrapper শুধু hosted web app দেখায়; native device automation এখনো যুক্ত নয়।
+- Gemini model availability ও quota বদলাতে পারে। API error হলে hosting logs এবং provider-এর বর্তমান model list পরীক্ষা করুন।
 
-## বর্তমান সীমাবদ্ধতা
-এটি API-ভিত্তিক AI Agent starter, নিজস্ব model training নয়। Web search, voice, Android system actions, cloud sync এবং autonomous tool execution এখনো যুক্ত করা হয়নি। পরের সংস্করণে নিরাপদ অনুমতি-ভিত্তিক tools যোগ করা যাবে।
+## Tests
+```bash
+npm test
+```
