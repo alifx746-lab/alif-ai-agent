@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220"><meta name="description" content="Alif AI Agent — বাংলা AI assistant">
+  <title>Alif AI Agent</title><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar"><div class="brand">A</div><div class="brand-copy"><h1>Alif AI Agent</h1><p id="status">সার্ভার পরীক্ষা হচ্ছে…</p></div></header>
+  <nav class="tabs" aria-label="প্রধান মেনু">
+    <button class="tab active" data-view="chatView">চ্যাট</button><button class="tab" data-view="tasksView">আমার কাজ</button><button class="tab" data-view="plannerView">Planner</button><button class="tab" data-view="memoryView">Memory</button>
+  </nav>
+  <main>
+    <section id="chatView" class="view active">
+      <div id="chat" class="chat"><div class="welcome"><div class="spark">✦</div><h2>কী করতে চাও?</h2><p>প্রশ্ন করো, শেখো, পরিকল্পনা করো অথবা কোডিংয়ে সাহায্য নাও।</p><div class="suggestions"><button class="suggestion">আজকের কাজের পরিকল্পনা করে দাও</button><button class="suggestion">আমাকে JavaScript শেখাও</button></div></div></div>
+      <form id="composer" class="composer"><textarea id="message" rows="1" maxlength="6000" placeholder="এখানে লিখুন…" required></textarea><button id="send" type="submit">পাঠান ↑</button></form>
+    </section>
+    <section id="tasksView" class="view">
+      <div class="section-head"><div><h2>আমার কাজ</h2><p>কাজ যোগ করো এবং অগ্রগতি চিহ্নিত করো।</p></div><button id="refreshTasks" class="secondary">রিফ্রেশ</button></div>
+      <form id="taskForm" class="panel form-stack"><label for="taskTitle">কাজের নাম</label><input id="taskTitle" maxlength="180" placeholder="যেমন: প্রজেক্টের UI তৈরি" required><label for="taskDescription">বিস্তারিত (ঐচ্ছিক)</label><input id="taskDescription" maxlength="800" placeholder="কাজের ছোট বিবরণ"><button type="submit">+ কাজ যোগ করো</button></form>
+      <div id="taskList" class="task-list"></div>
+    </section>
+    <section id="plannerView" class="view">
+      <div class="section-head"><div><h2>AI Planner</h2><p>লক্ষ্য লিখলে AI ধাপে ধাপে পরিকল্পনা সাজাবে।</p></div></div>
+      <form id="planForm" class="panel form-stack"><label for="goal">তোমার লক্ষ্য</label><textarea id="goal" rows="4" maxlength="1200" placeholder="যেমন: ৭ দিনে একটি portfolio website তৈরি করতে চাই" required></textarea><button id="planButton" type="submit">পরিকল্পনা তৈরি করো</button></form>
+      <pre id="planResult" class="result" aria-live="polite">তোমার পরিকল্পনা এখানে দেখা যাবে।</pre>
+    </section>
+    <section id="memoryView" class="view">
+      <div class="section-head"><div><h2>Saved Memory</h2><p>শুধু সাধারণ, অ-সংবেদনশীল পছন্দ বা নোট রাখো।</p></div><button id="refreshMemory" class="secondary">রিফ্রেশ</button></div>
+      <form id="memoryForm" class="panel inline-form"><input id="memoryInput" maxlength="500" placeholder="যেমন: আমি বাংলায় উত্তর পছন্দ করি" required><button type="submit">সংরক্ষণ</button></form>
+      <div id="memoryList" class="task-list"></div>
+    </section>
+  </main>
+  <footer>AI ভুল করতে পারে। গুরুত্বপূর্ণ তথ্য যাচাই করো।</footer>
+</div>
+<script src="/app.js" defer></script>
+</body></html>
