@@ -19,7 +19,7 @@ function detectDeviceAction(text){
  ["camera",/(?:open|launch)\s+camera|ক্যামেরা\s*(?:খোলো|খুলে দাও|চালু করো)/i],
  ["dialer",/(?:open|launch)\s+(?:phone|dialer)|ফোন\s*(?:খোলো|খুলে দাও)|ডায়ালার\s*(?:খোলো|খুলে দাও)/i],
  ["sms",/(?:open|compose)\s+(?:sms|messages?)|মেসেজ\s*(?:লিখতে|খুলতে)?\s*(?:খোলো|খুলে দাও)?|এসএমএস খোলো/i],
- ["alarm",/(?:set|open)\s+alarm|অ্যালার্ম\s*(?:দাও|সেট করো|খোলো)|ঘড়ির অ্যালার্ম/i],
+ ["alarm",/(?:set|open)\s+alarm|(?:open|show)\s+(?:the\s+)?alarms?(?:\s+settings)?|অ্যালার্ম.*(?:দাও|সেট করো|সেট করার|সেটিংস|খোলো|খুলে দাও|দেখাও|যাও)|ঘড়ির অ্যালার্ম/i],
  ["calendar",/(?:open|create)\s+calendar|ক্যালেন্ডার\s*(?:খোলো|ইভেন্ট তৈরি করো)/i],
  ["maps",/(?:open|navigate|directions)\s+(?:maps|map)|ম্যাপ\s*(?:খোলো|দেখাও)|নেভিগেশন/i],
  ["youtube:",/(?:youtube|ইউটিউব)\s+(?:এ\s*)?(?:ভিডিও|video)\s+(.+?)\s*(?:চালাও|খোলো|দেখাও)?$/i],
