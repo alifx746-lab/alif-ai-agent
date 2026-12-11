@@ -35,6 +35,33 @@ const ai = process.env.GEMINI_API_KEY
   ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
   : null;
 
+const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.5-flash-lite";
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+function isTemporaryModelError(error) {
+  const detail = [error?.status, error?.code, error?.message, error?.toString()]
+    .filter(Boolean).join(" ");
+  return /503|UNAVAILABLE|high demand|temporarily unavailable/i.test(detail);
+}
+
+async function generateWithFallback(contents, config) {
+  const models = [...new Set([MODEL, FALLBACK_MODEL])];
+  let lastError;
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const result = await ai.models.generateContent({ model, contents, config });
+        return { ...result, usedModel: model };
+      } catch (error) {
+        lastError = error;
+        if (!isTemporaryModelError(error)) throw error;
+        if (attempt === 0) await sleep(1200);
+      }
+    }
+  }
+  throw lastError;
+}
+
 async function readList(file) {
   try {
     const value = JSON.parse(await fs.readFile(file, "utf8"));
@@ -115,11 +142,10 @@ app.post("/api/plan", async (req, res) => {
   if (!goal) return res.status(400).json({ error: "লক্ষ্য বা কাজের বিবরণ লিখুন।" });
   if (!ai) return res.status(503).json({ error: "Planner চালাতে .env-এ GEMINI_API_KEY সেট করুন।" });
   try {
-    const result = await ai.models.generateContent({
-      model: MODEL,
-      contents: `ব্যবহারকারীর লক্ষ্য: ${goal}\nবাংলায় ৩–৭টি বাস্তবসম্মত ধাপে একটি পরিকল্পনা দাও। প্রতিটি ধাপ আলাদা লাইনে লিখবে। কোনো কাজ সম্পন্ন হয়েছে বলে দাবি করবে না।`,
-      config: { systemInstruction: SYSTEM_GUIDE, temperature: 0.4 }
-    });
+    const result = await generateWithFallback(
+      `ব্যবহারকারীর লক্ষ্য: ${goal}\nবাংলায় ৩–৭টি বাস্তবসম্মত ধাপে একটি পরিকল্পনা দাও। প্রতিটি ধাপ আলাদা লাইনে লিখবে। কোনো কাজ সম্পন্ন হয়েছে বলে দাবি করবে না।`,
+      { systemInstruction: SYSTEM_GUIDE, temperature: 0.4 }
+    );
     res.json({ plan: result.text || "পরিকল্পনা তৈরি করা যায়নি।" });
   } catch (error) {
     console.error("Planner error:", error.message);
@@ -139,12 +165,11 @@ app.post("/api/chat", async (req, res) => {
       .filter(item => ["user", "assistant"].includes(item?.role) && typeof item?.text === "string")
       .map(item => (item.role === "user" ? "User: " : "Assistant: ") + item.text.slice(0, 2000))
       .join("\n");
-    const result = await ai.models.generateContent({
-      model: MODEL,
-      contents: `প্রাসঙ্গিক সংরক্ষিত নোট:\n${memoryText}\n\nসাম্প্রতিক কথোপকথন:\n${transcript || "(নতুন কথোপকথন)"}\n\nUser: ${message}`,
-      config: { systemInstruction: SYSTEM_GUIDE, temperature: 0.6 }
-    });
-    res.json({ answer: result.text || "দুঃখিত, উত্তর তৈরি করা যায়নি।", model: MODEL });
+    const result = await generateWithFallback(
+      `প্রাসঙ্গিক সংরক্ষিত নোট:\n${memoryText}\n\nসাম্প্রতিক কথোপকথন:\n${transcript || "(নতুন কথোপকথন)"}\n\nUser: ${message}`,
+      { systemInstruction: SYSTEM_GUIDE, temperature: 0.6 }
+    );
+    res.json({ answer: result.text || "দুঃখিত, উত্তর তৈরি করা যায়নি।", model: result.usedModel || MODEL });
   } catch (error) {
     console.error("AI request error:", error.message);
     res.status(502).json({ error: "AI সার্ভারে সমস্যা হয়েছে। API key, model access ও internet পরীক্ষা করুন।" });
