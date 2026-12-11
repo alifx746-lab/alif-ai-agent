@@ -22,7 +22,9 @@ function detectDeviceAction(text){
  ["alarm",/(?:set|open)\s+alarm|অ্যালার্ম\s*(?:দাও|সেট করো|খোলো)|ঘড়ির অ্যালার্ম/i],
  ["calendar",/(?:open|create)\s+calendar|ক্যালেন্ডার\s*(?:খোলো|ইভেন্ট তৈরি করো)/i],
  ["maps",/(?:open|navigate|directions)\s+(?:maps|map)|ম্যাপ\s*(?:খোলো|দেখাও)|নেভিগেশন/i],
- ["youtube:",/(?:youtube|ইউটিউব)\\s+(?:এ\\s*)?(?:ভিডিও|video)\\s+(.+?)\\s*(?:চালাও|খোলো|দেখাও)?$/i],\n ["maps:",/(?:ম্যাপে|ম্যাপ দিয়ে|navigate to|directions to)\\s+(.+?)$/i],\n ["share",/(?:share|broadcast)\s+.*|শেয়ার করো|ভয়েস ব্রডকাস্ট/i]
+ ["youtube:",/(?:youtube|ইউটিউব)\s+(?:এ\s*)?(?:ভিডিও|video)\s+(.+?)\s*(?:চালাও|খোলো|দেখাও)?$/i],
+ ["maps:",/(?:ম্যাপে|ম্যাপ দিয়ে|navigate to|directions to)\s+(.+?)$/i],
+ ["share",/(?:share|broadcast)\s+.*|শেয়ার করো|ভয়েস ব্রডকাস্ট/i]
  ];
  for(const [action,re] of rules){const m=s.match(re);if(m)return (action==="youtube:"||action==="maps:")?action+(m[1]||"").trim():action;}
  return null;
