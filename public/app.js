@@ -24,7 +24,7 @@ function detectDeviceAction(text){
  ["maps",/(?:open|navigate|directions)\s+(?:maps|map)|ম্যাপ\s*(?:খোলো|দেখাও)|নেভিগেশন/i],
  ["share",/(?:share|broadcast)\s+.*|শেয়ার করো|ভয়েস ব্রডকাস্ট/i]
  ];
- for(const [action,re] of rules)if(re.test(s))return action;
+ for(const [action,re] of rules){const m=s.match(re);if(m)return action==="youtube:"?action+(m[1]||"").trim():action;}
  return null;
 }
 function detectLiveQuery(text){
