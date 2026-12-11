@@ -14,7 +14,8 @@
   <main>
     <section id="chatView" class="view active">
       <div id="chat" class="chat"><div class="welcome"><div class="spark">✦</div><h2>কী করতে চাও?</h2><p>প্রশ্ন করো, শেখো, পরিকল্পনা করো অথবা কোডিংয়ে সাহায্য নাও।</p><div class="suggestions"><button class="suggestion">আজকের কাজের পরিকল্পনা করে দাও</button><button class="suggestion">আমাকে JavaScript শেখাও</button></div></div></div>
-      <form id="composer" class="composer"><textarea id="message" rows="1" maxlength="6000" placeholder="এখানে লিখুন…" required></textarea><button id="send" type="submit">পাঠান ↑</button></form>
+      <p id="voiceStatus" class="voice-status" aria-live="polite">বাংলায় কথা বলতে মাইক্রোফোন চাপো।</p>
+      <form id="composer" class="composer"><textarea id="message" rows="1" maxlength="6000" placeholder="এখানে লিখুন…" required></textarea><div class="composer-actions"><button id="micButton" class="voice-button" type="button" aria-label="কথা বলুন">🎙️</button><button id="speakButton" class="voice-button" type="button" aria-label="শেষ উত্তর শুনুন">🔊</button><button id="send" type="submit">পাঠান ↑</button></div></form>
     </section>
     <section id="tasksView" class="view">
       <div class="section-head"><div><h2>আমার কাজ</h2><p>কাজ যোগ করো এবং অগ্রগতি চিহ্নিত করো।</p></div><button id="refreshTasks" class="secondary">রিফ্রেশ</button></div>
