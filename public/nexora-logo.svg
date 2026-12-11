@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="title desc">
+<title id="title">NEXORA AI — Your Personal AI Agent</title>
+<desc id="desc">A futuristic cyan and violet N monogram with a microphone and orbital ring.</desc>
+<defs><linearGradient id="n" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00dcff"/><stop offset=".55" stop-color="#176cff"/><stop offset="1" stop-color="#bd42ff"/></linearGradient><linearGradient id="ring" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#00eaff"/><stop offset=".55" stop-color="#277bff"/><stop offset="1" stop-color="#db65ff"/></linearGradient></defs>
+<rect width="1200" height="900" rx="100" fill="#05091f"/>
+<path d="M345 570V250q0-36 36-36h54l385 395V255q0-42 42-42h58v357q0 39-39 39h-43L455 215v355z" fill="url(#n)"/>
+<path d="M190 500C300 170 860 95 1020 390c70 130-85 270-290 300-190 28-395-5-485-90" fill="none" stroke="url(#ring)" stroke-width="24" stroke-linecap="round"/>
+<g fill="none" stroke="#fff" stroke-linecap="round" stroke-width="18"><rect x="550" y="390" width="100" height="175" rx="50" fill="#fff"/><path d="M510 510v25a90 90 0 0 0 180 0v-25M600 625v55m-45 0h90"/></g>
+<g fill="#fff"><path d="M485 455h14v85h-14zM515 480h14v60h-14zM686 480h14v60h-14zM716 455h14v85h-14z"/></g>
+<text x="600" y="785" fill="#fff" text-anchor="middle" font-family="Arial,sans-serif" font-size="104" font-weight="700" letter-spacing="8">NEXORA <tspan fill="#00d7ff">AI</tspan></text>
+<text x="600" y="845" fill="#cbd6ff" text-anchor="middle" font-family="Arial,sans-serif" font-size="34" letter-spacing="5">YOUR PERSONAL AI AGENT</text>
+</svg>
