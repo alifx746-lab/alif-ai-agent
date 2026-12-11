@@ -1,17 +1,6 @@
-plugins {
-    id 'com.android.application'
-}
-def backendUrl = project.findProperty("backendUrl") ?: "https://YOUR_BACKEND_URL"
+plugins { id 'com.android.application' }
 android {
-    namespace 'com.alif.aiagent'
-    compileSdk 35
-    defaultConfig {
-        applicationId 'com.alif.aiagent'
-        minSdk 23
-        targetSdk 35
-        versionCode 1
-        versionName '1.0.0'
-        buildConfigField 'String', 'BACKEND_URL', '"' + backendUrl.replace('"', '') + '"'
-    }
-    buildFeatures { buildConfig true }
+ namespace 'ai.nexora.assistant'
+ compileSdk 35
+ defaultConfig { applicationId 'ai.nexora.assistant'; minSdk 23; targetSdk 35; versionCode 1; versionName '1.0.0' }
 }
