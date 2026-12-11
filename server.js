@@ -51,7 +51,7 @@ async function generateWithFallback(contents, config) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const result = await ai.models.generateContent({ model, contents, config });
-        return { ...result, usedModel: model };
+        return { text: result.text, usedModel: model };
       } catch (error) {
         lastError = error;
         if (!isTemporaryModelError(error)) throw error;
