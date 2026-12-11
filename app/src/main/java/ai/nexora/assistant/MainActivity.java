@@ -6,10 +6,12 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.speech.*;
 import android.speech.tts.TextToSpeech;
 import android.webkit.*;
 import android.widget.*;
+import android.net.Uri;
 import java.util.*;
 
 public class MainActivity extends Activity {
@@ -28,7 +30,30 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void listen(){runOnUiThread(()->{if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);else startListen();});}
   @JavascriptInterface public void speak(String text){runOnUiThread(()->{if(tts!=null)tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,"nexora");});}
   @JavascriptInterface public void openApp(String name){runOnUiThread(()->launchMatchingApp(name));}
-  @JavascriptInterface public void search(String q){runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://www.google.com/search?q="+android.net.Uri.encode(q)));startActivity(i);});}
+  @JavascriptInterface public void deviceAction(String action){runOnUiThread(()->runDeviceAction(action));}
+  @JavascriptInterface public void search(String q){runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.google.com/search?q="+Uri.encode(q)));startActivitySafe(i,"ব্রাউজার পাওয়া যায়নি");});}
+ }
+ void runDeviceAction(String action){
+  Intent i=null;
+  switch(action){
+   case "wifi": i=new Intent(Settings.ACTION_WIFI_SETTINGS); break;
+   case "bluetooth": i=new Intent(Settings.ACTION_BLUETOOTH_SETTINGS); break;
+   case "location": i=new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS); break;
+   case "display": i=new Intent(Settings.ACTION_DISPLAY_SETTINGS); break;
+   case "sound": i=new Intent(Settings.ACTION_SOUND_SETTINGS); break;
+   case "battery": i=new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS); break;
+   case "apps": i=new Intent(Settings.ACTION_APPLICATION_SETTINGS); break;
+   case "settings": i=new Intent(Settings.ACTION_SETTINGS); break;
+   case "camera": i=new Intent("android.media.action.IMAGE_CAPTURE"); break;
+   case "dialer": i=new Intent(Intent.ACTION_DIAL); break;
+   case "sms": i=new Intent(Intent.ACTION_SENDTO,Uri.parse("smsto:")); break;
+   default: toast("এই ফোনের কাজটি এখনো যোগ করা হয়নি"); return;
+  }
+  startActivitySafe(i,"এই কাজটি এই Android সংস্করণে সমর্থিত নয়");
+ }
+ void startActivitySafe(Intent i,String error){
+  try{if(i.resolveActivity(getPackageManager())!=null)startActivity(i);else toast(error);}
+  catch(Exception e){toast(error);}
  }
  String norm(String s){return s==null?"":s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]","").trim();}
  void launchMatchingApp(String requested){
@@ -40,7 +65,7 @@ public class MainActivity extends Activity {
   for(ResolveInfo info:apps){
    String label=norm(info.loadLabel(getPackageManager()).toString());
    if(label.equals(wanted)){exact=info;break;}
-   if(label.contains(wanted)||wanted.contains(label))partial.add(info);
+   if(!label.isEmpty()&&(label.contains(wanted)||wanted.contains(label)))partial.add(info);
   }
   if(exact!=null){launchInfo(exact);return;}
   if(partial.size()==1){launchInfo(partial.get(0));return;}
