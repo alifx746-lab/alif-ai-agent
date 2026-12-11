@@ -7,11 +7,14 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.provider.AlarmClock;
+import android.provider.CalendarContract;
 import android.speech.*;
 import android.speech.tts.TextToSpeech;
 import android.webkit.*;
 import android.widget.*;
 import android.net.Uri;
+import android.content.SharedPreferences;
 import java.util.*;
 
 public class MainActivity extends Activity {
@@ -23,6 +26,7 @@ public class MainActivity extends Activity {
   WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
   web.addJavascriptInterface(new Bridge(),"Nexora"); web.setWebViewClient(new WebViewClient()); web.setWebChromeClient(new WebChromeClient());
   tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS)tts.setLanguage(new Locale("bn","BD"));});
+  showPermissionWelcome();
   String url=getString(getResources().getIdentifier("backend_url","string",getPackageName()));
   if(url.startsWith("https://"))web.loadUrl(url); else web.loadData("<h3>NEXORA AI</h3><p>Backend URL সেট করা হয়নি।</p>","text/html","UTF-8");
  }
@@ -31,9 +35,21 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void speak(String text){runOnUiThread(()->{if(tts!=null)tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,"nexora");});}
   @JavascriptInterface public void openApp(String name){runOnUiThread(()->launchMatchingApp(name));}
   @JavascriptInterface public void deviceAction(String action){runOnUiThread(()->runDeviceAction(action));}
+  @JavascriptInterface public void openUrl(String url){runOnUiThread(()->{try{Uri u=Uri.parse(url);if("https".equals(u.getScheme()))startActivitySafe(new Intent(Intent.ACTION_VIEW,u),"লিংক খোলা যায়নি");else toast("নিরাপত্তার জন্য শুধু HTTPS লিংক খোলা যাবে");}catch(Exception e){toast("লিংকটি সঠিক নয়");}});}
   @JavascriptInterface public void search(String q){runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.google.com/search?q="+Uri.encode(q)));startActivitySafe(i,"ব্রাউজার পাওয়া যায়নি");});}
  }
- void runDeviceAction(String action){
+
+ void showPermissionWelcome(){
+  SharedPreferences prefs=getSharedPreferences("nexora_setup",MODE_PRIVATE);
+  if(prefs.getBoolean("welcome_shown",false))return;
+  new AlertDialog.Builder(this)
+   .setTitle("NEXORA AI — অনুমতি সেটআপ")
+   .setMessage("ভয়েস কমান্ডের জন্য Microphone অনুমতি প্রয়োজন।\n\nঅন্যান্য সুবিধা ব্যবহার করার সময় প্রয়োজন হলে আলাদা অনুমতি চাইবে। Accessibility, Notification Access ও Screen Capture-এর মতো বিশেষ অনুমতি সবসময় আপনার নিজস্ব সম্মতিতে চালু হবে।")
+   .setPositiveButton("মাইক্রোফোন চালু করুন",(d,w)->{prefs.edit().putBoolean("welcome_shown",true).apply();if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);})
+   .setNegativeButton("এখন নয়",(d,w)->prefs.edit().putBoolean("welcome_shown",true).apply())
+   .setCancelable(false).show();
+ }
+\n void runDeviceAction(String action){
   Intent i=null;
   switch(action){
    case "wifi": i=new Intent(Settings.ACTION_WIFI_SETTINGS); break;
@@ -47,6 +63,11 @@ public class MainActivity extends Activity {
    case "camera": i=new Intent("android.media.action.IMAGE_CAPTURE"); break;
    case "dialer": i=new Intent(Intent.ACTION_DIAL); break;
    case "sms": i=new Intent(Intent.ACTION_SENDTO,Uri.parse("smsto:")); break;
+   case "alarm": i=new Intent(AlarmClock.ACTION_SET_ALARM); i.putExtra(AlarmClock.EXTRA_SKIP_UI,false); break;
+   case "calendar": i=new Intent(Intent.ACTION_INSERT,CalendarContract.Events.CONTENT_URI); i.putExtra(CalendarContract.Events.TITLE,"NEXORA Reminder"); break;
+   case "maps": i=new Intent(Intent.ACTION_VIEW,Uri.parse("geo:0,0?q=Gazipur%2C%20Bangladesh")); break;
+   case "share": i=new Intent(Intent.ACTION_SEND); i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT,"NEXORA AI থেকে শেয়ার করা হয়েছে"); i=Intent.createChooser(i,"কোথায় শেয়ার করবেন?"); break;
+   default: if(action.startsWith("youtube:")){String q=action.substring(8).trim();i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.youtube.com/results?search_query="+Uri.encode(q)));break;} if(action.startsWith("maps:")){String q=action.substring(5).trim();i=new Intent(Intent.ACTION_VIEW,Uri.parse("geo:0,0?q="+Uri.encode(q)));break;}
    default: toast("এই ফোনের কাজটি এখনো যোগ করা হয়নি"); return;
   }
   startActivitySafe(i,"এই কাজটি এই Android সংস্করণে সমর্থিত নয়");
