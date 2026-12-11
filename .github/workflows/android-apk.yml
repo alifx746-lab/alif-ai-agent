@@ -1,3 +1,4 @@
+# Rebuild trigger: use the current repository BACKEND_URL variable.
 name: Build Android APK
 
 on:
