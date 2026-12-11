@@ -8,6 +8,8 @@ on:
       - main
     paths:
       - 'app/**'
+      - 'public/**'
+      - 'server.js'
       - '*.gradle'
       - 'gradle.properties'
       - '.github/workflows/android-apk.yml'
