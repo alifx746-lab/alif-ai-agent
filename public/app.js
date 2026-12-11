@@ -1,31 +1,21 @@
 const $=s=>document.querySelector(s),chat=$("#chat"),history=[];
 function bubble(t,c){let d=document.createElement("div");d.className="bubble "+c;d.textContent=t;chat.append(d);chat.scrollTop=chat.scrollHeight}
-const appAliases={
- youtube:["youtube","you tube","ইউটিউব"],
- facebook:["facebook","ফেসবুক"],
- whatsapp:["whatsapp","হোয়াটসঅ্যাপ","হোয়াটসঅ্যাপ"],
- instagram:["instagram","ইনস্টাগ্রাম"],
- telegram:["telegram","টেলিগ্রাম"],
- tiktok:["tiktok","tik tok","টিকটক"],
- gmail:["gmail","জিমেইল"],
- chrome:["chrome","ক্রোম"]
-};
 function detectOpenApp(text){
- const s=text.toLowerCase().replace(/[!?.,।]/g," ").replace(/\\s+/g," ").trim();
- const openWords=["open","launch","start","খোলো","খুলে দাও","খুলুন","ওপেন কর","ওপেন করুন","চালু কর","চালু করুন","খুলে দাও"];
- if(!openWords.some(w=>s.includes(w)))return null;
- for(const [app,names] of Object.entries(appAliases)){
-  if(names.some(n=>s.includes(n)))return app;
- }
- return "unknown";
+ let s=text.toLowerCase().trim().replace(/[!?.,।]/g," ");
+ const patterns=[
+  /^(?:please\\s+)?(?:open|launch|start)\\s+(.+?)\\s*$/,
+  /^(.+?)\\s+(?:open|launch|start)\\s*(?:করো|করুন|খোলো|খুলে দাও)?$/,
+  /^(?:ওপেন করো|ওপেন করুন|খোলো|খুলে দাও|চালু করো|চালু করুন)\\s*(.+?)$/,
+  /^(.+?)\\s*(?:খোলো|খুলে দাও|চালু করো|চালু করুন|ওপেন করো|ওপেন করুন)$/
+ ];
+ for(const p of patterns){const m=s.match(p);if(m&&m[1])return m[1].trim();}
+ return null;
 }
 async function send(text){
- const action=detectOpenApp(text);
- if(action&&window.Nexora){
-  if(action==="unknown"){bubble("কোন অ্যাপটি খুলতে বলছো তা বুঝতে পারিনি। YouTube, Facebook, WhatsApp, Instagram, Telegram, TikTok, Gmail বা Chrome বলো।","assistant");return;}
-  bubble(text,"user");
-  $("#status").textContent="অ্যাপ খোলার চেষ্টা করছি…";
-  try{Nexora.openApp(action);$("#status").textContent="অ্যাপ খোলার কমান্ড পাঠানো হয়েছে";}catch(e){$("#status").textContent="অ্যাপ খোলা যায়নি";}
+ const target=detectOpenApp(text);
+ if(target&&window.Nexora){
+  bubble(text,"user");$("#status").textContent="‘"+target+"’ অ্যাপ খুঁজছি…";
+  try{Nexora.openApp(target);$("#status").textContent="অ্যাপ খোঁজার অনুরোধ পাঠানো হয়েছে";}catch(e){$("#status").textContent="অ্যাপ খোলা যায়নি";}
   return;
  }
  bubble(text,"user");history.push({role:"user",text});
