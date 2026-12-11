@@ -67,8 +67,7 @@ public class MainActivity extends Activity {
    case "calendar": i=new Intent(Intent.ACTION_INSERT,CalendarContract.Events.CONTENT_URI); i.putExtra(CalendarContract.Events.TITLE,"NEXORA Reminder"); break;
    case "maps": i=new Intent(Intent.ACTION_VIEW,Uri.parse("geo:0,0?q=Gazipur%2C%20Bangladesh")); break;
    case "share": i=new Intent(Intent.ACTION_SEND); i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT,"NEXORA AI থেকে শেয়ার করা হয়েছে"); i=Intent.createChooser(i,"কোথায় শেয়ার করবেন?"); break;
-   default: if(action.startsWith("youtube:")){String q=action.substring(8).trim();i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.youtube.com/results?search_query="+Uri.encode(q)));break;} if(action.startsWith("maps:")){String q=action.substring(5).trim();i=new Intent(Intent.ACTION_VIEW,Uri.parse("geo:0,0?q="+Uri.encode(q)));break;}
-   default: toast("এই ফোনের কাজটি এখনো যোগ করা হয়নি"); return;
+   default: if(action.startsWith("youtube:")){String q=action.substring(8).trim();i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.youtube.com/results?search_query="+Uri.encode(q)));} else if(action.startsWith("maps:")){String q=action.substring(5).trim();i=new Intent(Intent.ACTION_VIEW,Uri.parse("geo:0,0?q="+Uri.encode(q)));} else {toast("এই ফোনের কাজটি এখনো যোগ করা হয়নি");return;} break;
   }
   startActivitySafe(i,"এই কাজটি এই Android সংস্করণে সমর্থিত নয়");
  }
