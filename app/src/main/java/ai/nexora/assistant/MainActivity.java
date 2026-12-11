@@ -49,7 +49,8 @@ public class MainActivity extends Activity {
    .setNegativeButton("এখন নয়",(d,w)->prefs.edit().putBoolean("welcome_shown",true).apply())
    .setCancelable(false).show();
  }
-\n void runDeviceAction(String action){
+
+ void runDeviceAction(String action){
   Intent i=null;
   switch(action){
    case "wifi": i=new Intent(Settings.ACTION_WIFI_SETTINGS); break;
