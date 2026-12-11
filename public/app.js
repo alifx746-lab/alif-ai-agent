@@ -59,4 +59,22 @@ $("#form").addEventListener("submit",e=>{e.preventDefault();let t=$("#msg").valu
 $("#mic").onclick=()=>{if(window.Nexora)Nexora.listen();else $("#status").textContent="ভয়েসের জন্য Android অ্যাপ ব্যবহার করো"};
 window.nexoraVoiceResult=t=>{$("#msg").value=t;$("#form").requestSubmit()};
 document.querySelectorAll("[data-app]").forEach(b=>b.onclick=()=>window.Nexora?Nexora.openApp(b.dataset.app):($("#status").textContent="Android অ্যাপে এই সুবিধা পাওয়া যাবে"));
-fetch("/api/status").then(r=>r.json()).then(d=>$("#state").textContent=d.configured?"AI অনলাইন":"API Key প্রয়োজন").catch(()=>$("#state").textContent="সার্ভার অফলাইন");
+async function checkBackendStatus(){
+ const state=$("#state");
+ for(let attempt=1;attempt<=3;attempt++){
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),12000);
+  try{
+   state.textContent=attempt===1?"সার্ভারে সংযোগ করছি…":"সার্ভার জাগানোর চেষ্টা "+attempt+"/3…";
+   const response=await fetch("/api/status",{cache:"no-store",signal:controller.signal});
+   if(!response.ok)throw new Error("HTTP "+response.status);
+   const data=await response.json();
+   state.textContent=data.configured?"AI অনলাইন": "API Key প্রয়োজন";
+   return;
+  }catch(error){
+   if(attempt===3){state.textContent="সার্ভারে সংযোগ নেই";state.title="ইন্টারনেট বা Render সার্ভার পরীক্ষা করুন";}
+  }finally{clearTimeout(timeout);}
+  await new Promise(resolve=>setTimeout(resolve,4000));
+ }
+}
+checkBackendStatus();
