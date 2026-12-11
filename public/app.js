@@ -3,10 +3,10 @@ function bubble(t,c){let d=document.createElement("div");d.className="bubble "+c
 function detectOpenApp(text){
  let s=text.toLowerCase().trim().replace(/[!?.,।]/g," ");
  const patterns=[
-  /^(?:please\\s+)?(?:open|launch|start)\\s+(.+?)\\s*$/,
-  /^(.+?)\\s+(?:open|launch|start)\\s*(?:করো|করুন|খোলো|খুলে দাও)?$/,
-  /^(?:ওপেন করো|ওপেন করুন|খোলো|খুলে দাও|চালু করো|চালু করুন)\\s*(.+?)$/,
-  /^(.+?)\\s*(?:খোলো|খুলে দাও|চালু করো|চালু করুন|ওপেন করো|ওপেন করুন)$/
+  /^(?:please\s+)?(?:open|launch|start)\s+(.+?)\s*$/i,
+  /^(.+?)\s+(?:open|launch|start)\s*(?:করো|করুন|খোলো|খুলে দাও)?$/i,
+  /^(?:ওপেন করো|ওপেন করুন|খোলো|খুলে দাও|চালু করো|চালু করুন)\s*(.+?)$/i,
+  /^(.+?)\s*(?:খোলো|খুলে দাও|চালু করো|চালু করুন|ওপেন করো|ওপেন করুন)$/i
  ];
  for(const p of patterns){const m=s.match(p);if(m&&m[1])return m[1].trim();}
  return null;
