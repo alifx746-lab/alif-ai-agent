@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
   @JavascriptInterface public String readNotifications(){return getSharedPreferences("nexora_notifications",MODE_PRIVATE).getString("items","[]");}
   @JavascriptInterface public void sendWhatsApp(String message){runOnUiThread(()->{try{Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/?text="+Uri.encode(message)));i.setPackage("com.whatsapp");startActivitySafe(i,"WhatsApp পাওয়া যায়নি");}catch(Exception e){toast("WhatsApp খোলা যায়নি");}});}
   @JavascriptInterface public void setAlarm(int hour,int minute,String label){runOnUiThread(()->{Intent i=new Intent(AlarmClock.ACTION_SET_ALARM);i.putExtra(AlarmClock.EXTRA_HOUR,hour);i.putExtra(AlarmClock.EXTRA_MINUTES,minute);i.putExtra(AlarmClock.EXTRA_MESSAGE,label);i.putExtra(AlarmClock.EXTRA_SKIP_UI,false);startActivitySafe(i,"অ্যালার্ম অ্যাপ পাওয়া যায়নি");});}
-  @JavascriptInterface public void startWakeMode(){runOnUiThread(()->{if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);toast("Microphone অনুমতি দিলে Wake Mode চালু করতে পারবে");return;}wakeMode=true;toast("Wake Mode চালু। অ্যাপ খোলা রাখো এবং 'NEXORA' বলে কমান্ড দাও।");startListen();});}
+  @JavascriptInterface public void startWakeMode(){runOnUiThread(()->{wakeMode=true;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);toast("Microphone অনুমতি দিলে Wake Mode চালু করতে পারবে");return;}toast("Wake Mode চালু। অ্যাপ খোলা রাখো এবং 'NEXORA' বলে কমান্ড দাও।");startListen();});}
   @JavascriptInterface public void stopWakeMode(){runOnUiThread(()->{wakeMode=false;if(speech!=null){speech.cancel();speech.destroy();speech=null;}toast("Wake Mode বন্ধ হয়েছে");});}
  }
 
@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
   });
   Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"bn-BD");i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);speech.startListening(i);
  }
- public void onRequestPermissionsResult(int r,String[]p,int[]g){super.onRequestPermissionsResult(r,p,g);if(r==MIC&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startListen();else if(r==MIC)toast("Microphone permission প্রয়োজন");}
+ public void onRequestPermissionsResult(int r,String[]p,int[]g){super.onRequestPermissionsResult(r,p,g);if(r==MIC&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startListen();else if(r==MIC){wakeMode=false;if(web!=null)web.evaluateJavascript("if(window.nexoraWakeModeDenied)window.nexoraWakeModeDenied()",null);toast("Microphone permission প্রয়োজন");}}
  public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
  protected void onDestroy(){wakeMode=false;handler.removeCallbacksAndMessages(null);if(speech!=null)speech.destroy();if(tts!=null)tts.shutdown();if(web!=null)web.destroy();super.onDestroy();}
 }
