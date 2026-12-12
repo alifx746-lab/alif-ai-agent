@@ -136,3 +136,5 @@ const notificationButton=$("#readNotifications");
 if(notificationButton)notificationButton.onclick=readNexoraNotifications;
 const screenButton=$("#screenButton"),screenInput=$("#screenInput");
 if(screenButton&&screenInput){screenButton.onclick=()=>screenInput.click();screenInput.onchange=()=>{const file=screenInput.files?.[0];analyzeScreenFile(file);screenInput.value="";};}
+
+const taskButton=$("#showTasks");if(taskButton)taskButton.onclick=showTasks;
