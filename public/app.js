@@ -109,12 +109,12 @@ function detectLiveQuery(text){
  return null;
 }
 function detectOpenApp(text){
- let s=text.toLowerCase().trim().replace(/[!?.,।]/g," ").replace(/\\s+/g," ");
- s=s.replace(/^(?:দয়া করে|দয়া করে|please)\\s*/,"").replace(/\\s*(?:অ্যাপটা|অ্যাপ|app)\\s*/g," ").trim();
- const patterns=[/^(?:please\\s+)?(?:open|launch|start)\\s+(.+?)\\s*$/i,/^(.+?)\\s+(?:open|launch|start)\\s*(?:করো|করুন|খোলো|খুলে দাও|চালু করো)?$/i,/^(?:ওপেন করো|ওপেন করুন|খোলো|খুলে দাও|চালু করো|চালু করুন|চালু কর)\\s*(.+?)$/i,/^(.+?)\\s*(?:খোলো|খুলে দাও|খুলুন|খুলে দিন|খুলো|চালু করো|চালু করুন|চালু কর|ওপেন করো|ওপেন করুন)$/i];
+ let s=text.toLowerCase().trim().replace(/[!?.,।]/g," ").replace(/\s+/g," ");
+ s=s.replace(/^(?:দয়া করে|দয়া করে|please)\s*/,"").replace(/\s*(?:অ্যাপটা|অ্যাপ|app)\s*/g," ").trim();
+ const patterns=[/^(?:please\s+)?(?:open|launch|start)\s+(.+?)\s*$/i,/^(.+?)\s+(?:open|launch|start)\s*(?:করো|করুন|খোলো|খুলে দাও|চালু করো)?$/i,/^(?:ওপেন করো|ওপেন করুন|খোলো|খুলে দাও|চালু করো|চালু করুন|চালু কর)\s*(.+?)$/i,/^(.+?)\s*(?:খোলো|খুলে দাও|খুলুন|খুলে দিন|খুলো|চালু করো|চালু করুন|চালু কর|ওপেন করো|ওপেন করুন)$/i];
  let target=s;
  for(const p of patterns){const m=s.match(p);if(m&&m[1]){target=m[1].trim();break;}}
- target=target.replace(/^(?:আমার|ফোনে|ফোনের)\\s+/,"").replace(/\\s*(?:টা|টি)$/,"").trim();
+ target=target.replace(/^(?:আমার|ফোনে|ফোনের)\s+/,"").replace(/\s*(?:টা|টি)$/,"").trim();
  const aliases={
   "ইউটিউব":"youtube","ইউ টিউব":"youtube","ইউটিউবটা":"youtube","youtube":"youtube",
   "ফেসবুক":"facebook","ফেইসবুক":"facebook","facebook":"facebook",
