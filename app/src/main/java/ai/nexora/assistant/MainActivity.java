@@ -67,7 +67,8 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void setVoiceChat(boolean enabled){voiceChatActive=enabled;if(!enabled&&speech!=null){try{speech.cancel();}catch(Exception ignored){}}}
  }
 
- void handlePendingCommand(){if(web==null)return;String pending=getSharedPreferences("nexora_overlay",MODE_PRIVATE).getString("pending_command","");if(!pending.isEmpty()){getSharedPreferences("nexora_overlay",MODE_PRIVATE).edit().remove("pending_command").apply();web.evaluateJavascript("if(window.nexoraVoiceResult)window.nexoraVoiceResult("+org.json.JSONObject.quote(pending)+")",null);}}\n void ensureWakeSetup(){
+ void handlePendingCommand(){if(web==null)return;String pending=getSharedPreferences("nexora_overlay",MODE_PRIVATE).getString("pending_command","");if(!pending.isEmpty()){getSharedPreferences("nexora_overlay",MODE_PRIVATE).edit().remove("pending_command").apply();web.evaluateJavascript("if(window.nexoraVoiceResult)window.nexoraVoiceResult("+org.json.JSONObject.quote(pending)+")",null);}}
+ void ensureWakeSetup(){
   if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);return;}
   if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},74);return;}
   if(!Settings.canDrawOverlays(this)){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));return;}
