@@ -12,7 +12,6 @@ public class WakeWordService extends Service {
  private boolean active=true, waitingForCommand=false;
  private Handler handler=new Handler();
  @Override public void onCreate(){super.onCreate();startForeground(41,notification());startRecognition();}
- @Override public int onStartCommand(Intent intent,int flags,int startId){return START_STICKY;}
  private Notification notification(){
   String channel="nexora_wake";
   if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel(channel,"NEXORA Wake-up",NotificationManager.IMPORTANCE_LOW);getSystemService(NotificationManager.class).createNotificationChannel(c);}
