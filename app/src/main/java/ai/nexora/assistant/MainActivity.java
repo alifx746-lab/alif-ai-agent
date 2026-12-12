@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Bundle;
+import android.os.Handler;
 import android.provider.Settings;
 import android.provider.AlarmClock;
 import android.provider.CalendarContract;
@@ -18,7 +19,7 @@ import android.content.SharedPreferences;
 import java.util.*;
 
 public class MainActivity extends Activity {
- WebView web; SpeechRecognizer speech; TextToSpeech tts; static final int MIC=72;
+ WebView web; SpeechRecognizer speech; TextToSpeech tts; static final int MIC=72; boolean wakeMode=false; Handler handler=new Handler();
  public void onCreate(Bundle b){
   super.onCreate(b);
   LinearLayout root=new LinearLayout(this); root.setOrientation(1);
@@ -37,6 +38,12 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void deviceAction(String action){runOnUiThread(()->runDeviceAction(action));}
   @JavascriptInterface public void openUrl(String url){runOnUiThread(()->{try{Uri u=Uri.parse(url);if("https".equals(u.getScheme()))startActivitySafe(new Intent(Intent.ACTION_VIEW,u),"লিংক খোলা যায়নি");else toast("নিরাপত্তার জন্য শুধু HTTPS লিংক খোলা যাবে");}catch(Exception e){toast("লিংকটি সঠিক নয়");}});}
   @JavascriptInterface public void search(String q){runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.google.com/search?q="+Uri.encode(q)));startActivitySafe(i,"ব্রাউজার পাওয়া যায়নি");});}
+  @JavascriptInterface public void openNotificationAccess(){runOnUiThread(()->startActivitySafe(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),"Notification Access সেটিংস পাওয়া যায়নি"));}
+  @JavascriptInterface public String readNotifications(){return getSharedPreferences("nexora_notifications",MODE_PRIVATE).getString("items","[]");}
+  @JavascriptInterface public void sendWhatsApp(String message){runOnUiThread(()->{try{Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/?text="+Uri.encode(message)));i.setPackage("com.whatsapp");startActivitySafe(i,"WhatsApp পাওয়া যায়নি");}catch(Exception e){toast("WhatsApp খোলা যায়নি");}});}
+  @JavascriptInterface public void setAlarm(int hour,int minute,String label){runOnUiThread(()->{Intent i=new Intent(AlarmClock.ACTION_SET_ALARM);i.putExtra(AlarmClock.EXTRA_HOUR,hour);i.putExtra(AlarmClock.EXTRA_MINUTES,minute);i.putExtra(AlarmClock.EXTRA_MESSAGE,label);i.putExtra(AlarmClock.EXTRA_SKIP_UI,false);startActivitySafe(i,"অ্যালার্ম অ্যাপ পাওয়া যায়নি");});}
+  @JavascriptInterface public void startWakeMode(){runOnUiThread(()->{if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);toast("Microphone অনুমতি দিলে Wake Mode চালু করতে পারবে");return;}wakeMode=true;toast("Wake Mode চালু। অ্যাপ খোলা রাখো এবং 'NEXORA' বলে কমান্ড দাও।");startListen();});}
+  @JavascriptInterface public void stopWakeMode(){runOnUiThread(()->{wakeMode=false;if(speech!=null){speech.cancel();speech.destroy();speech=null;}toast("Wake Mode বন্ধ হয়েছে");});}
  }
 
  void showPermissionWelcome(){
@@ -109,13 +116,13 @@ public class MainActivity extends Activity {
   if(speech!=null)speech.destroy(); speech=SpeechRecognizer.createSpeechRecognizer(this);
   speech.setRecognitionListener(new RecognitionListener(){
    public void onReadyForSpeech(Bundle b){} public void onBeginningOfSpeech(){} public void onRmsChanged(float v){} public void onBufferReceived(byte[] b){} public void onEndOfSpeech(){}
-   public void onError(int e){toast("ভয়েস শনাক্ত হয়নি; আবার চেষ্টা করো");}
-   public void onResults(Bundle b){ArrayList<String>a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a!=null&&!a.isEmpty())web.evaluateJavascript("window.nexoraVoiceResult("+org.json.JSONObject.quote(a.get(0))+")",null);}
+   public void onError(int e){if(wakeMode){handler.postDelayed(()->{if(wakeMode)startListen();},900);}else toast("ভয়েস শনাক্ত হয়নি; আবার চেষ্টা করো");}
+   public void onResults(Bundle b){ArrayList<String>a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a!=null&&!a.isEmpty()){String heard=a.get(0);if(wakeMode){String lower=heard.toLowerCase(Locale.ROOT);int p=lower.indexOf("nexora");if(p<0)p=lower.indexOf("নেক্সোরা");if(p>=0){String command=heard.substring(p+(lower.startsWith("nexora",p)?6:7)).trim();if(command.isEmpty())tts.speak("বলুন, কী করতে পারি?",TextToSpeech.QUEUE_FLUSH,null,"wake");else web.evaluateJavascript("window.nexoraVoiceResult("+org.json.JSONObject.quote(command)+")",null);}}else web.evaluateJavascript("window.nexoraVoiceResult("+org.json.JSONObject.quote(heard)+")",null);}if(wakeMode)handler.postDelayed(()->{if(wakeMode)startListen();},1000);}
    public void onPartialResults(Bundle b){} public void onEvent(int e,Bundle b){}
   });
   Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"bn-BD");i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);speech.startListening(i);
  }
  public void onRequestPermissionsResult(int r,String[]p,int[]g){super.onRequestPermissionsResult(r,p,g);if(r==MIC&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startListen();else if(r==MIC)toast("Microphone permission প্রয়োজন");}
  public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
- protected void onDestroy(){if(speech!=null)speech.destroy();if(tts!=null)tts.shutdown();if(web!=null)web.destroy();super.onDestroy();}
+ protected void onDestroy(){wakeMode=false;handler.removeCallbacksAndMessages(null);if(speech!=null)speech.destroy();if(tts!=null)tts.shutdown();if(web!=null)web.destroy();super.onDestroy();}
 }
