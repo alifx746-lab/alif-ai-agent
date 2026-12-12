@@ -166,7 +166,7 @@ $("#form").addEventListener("submit",e=>{e.preventDefault();let t=$("#msg").valu
 $("#mic").onclick=()=>{if(window.Nexora){$("#status").textContent="শুনছি… এখন বাংলায় বলো";Nexora.listen()}else $("#status").textContent="ভয়েসের জন্য Android অ্যাপ ব্যবহার করো"};
 window.nexoraVoiceResult=t=>{$("#status").textContent="শোনা হয়েছে: "+t;$("#msg").value=t;$("#form").requestSubmit()};
 window.nexoraVoiceStatus=t=>{$("#status").textContent=t||"ভয়েস প্রস্তুত"};
-window.nexoraVoiceError=t=>{$("#status").textContent=t||"ভয়েস কাজ করেনি। আবার চেষ্টা করো";};
+window.nexoraVoiceError=t=>{$("#status").textContent=t||"ভয়েস কাজ করেনি। আবার চেষ্টা করো";if(wakeEnabled){wakeEnabled=false;if(wakeButton)wakeButton.textContent="Wake Mode চালু";if(window.Nexora)Nexora.stopWakeMode();}};
 document.querySelectorAll("[data-app]").forEach(b=>b.onclick=()=>window.Nexora?Nexora.openApp(b.dataset.app):($("#status").textContent="Android অ্যাপে এই সুবিধা পাওয়া যাবে"));
 async function checkBackendStatus(){
  const state=$("#state");
