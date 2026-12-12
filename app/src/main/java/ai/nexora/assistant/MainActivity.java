@@ -103,6 +103,20 @@ public class MainActivity extends Activity {
  void launchMatchingApp(String requested){
   String wanted=norm(requested);
   if(wanted.isEmpty()){toast("অ্যাপের নাম বুঝতে পারিনি");return;}
+  String directPackage=null;
+  if(wanted.equals("youtube")||wanted.equals("ইউটিউব")||wanted.equals("ইউটিউবটা")||wanted.equals("ইউটিউবঅ্যাপ"))directPackage="com.google.android.youtube";
+  else if(wanted.equals("facebook")||wanted.equals("ফেসবুক")||wanted.equals("ফেইসবুক"))directPackage="com.facebook.katana";
+  else if(wanted.equals("whatsapp")||wanted.equals("হোয়াটসঅ্যাপ")||wanted.equals("হোয়াটসঅ্যাপ"))directPackage="com.whatsapp";
+  else if(wanted.equals("instagram")||wanted.equals("ইনস্টাগ্রাম")||wanted.equals("ইন্সটাগ্রাম"))directPackage="com.instagram.android";
+  else if(wanted.equals("telegram")||wanted.equals("টেলিগ্রাম"))directPackage="org.telegram.messenger";
+  else if(wanted.equals("tiktok")||wanted.equals("টিকটক")||wanted.equals("টিকটক"))directPackage="com.zhiliaoapp.musically";
+  else if(wanted.equals("gmail")||wanted.equals("জিমেইল")||wanted.equals("জিমেল"))directPackage="com.google.android.gm";
+  else if(wanted.equals("chrome")||wanted.equals("ক্রোম")||wanted.equals("গুগলক্রোম"))directPackage="com.android.chrome";
+  if(directPackage!=null){
+   Intent direct=getPackageManager().getLaunchIntentForPackage(directPackage);
+   if(direct!=null){direct.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);try{startActivity(direct);}catch(Exception e){toast("অ্যাপটি খোলা যায়নি");}return;}
+   if(wanted.equals("youtube")){toast("এই ফোনে YouTube অ্যাপ ইনস্টল বা চালু নেই।");return;}
+  }
   Intent query=new Intent(Intent.ACTION_MAIN); query.addCategory(Intent.CATEGORY_LAUNCHER);
   List<ResolveInfo> apps=getPackageManager().queryIntentActivities(query,0);
   ResolveInfo exact=null; ArrayList<ResolveInfo> partial=new ArrayList<>();
