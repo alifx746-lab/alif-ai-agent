@@ -75,7 +75,7 @@ public class WakeWordService extends Service {
  }
  private void schedule(){if(active&&!paused)handler.postDelayed(this::startRecognition,900);}
  @Override public int onStartCommand(Intent i,int f,int id){if(i!=null&&"STOP".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}
-  if(i!=null&&"PAUSE".equals(i.getAction())){paused=true;if(recognizer!=null){try{recognizer.cancel();recognizer.destroy();}catch(Exception ignored){}recognizer=null;}handler.removeCallbacksAndMessages(null);return START_STICKY;}
+  if(i!=null&&"PAUSE".equals(i.getAction())){paused=true;waitingForCommand=false;if(commandTimeout!=null)handler.removeCallbacks(commandTimeout);if(recognizer!=null){try{recognizer.cancel();recognizer.destroy();}catch(Exception ignored){}recognizer=null;}handler.removeCallbacksAndMessages(null);return START_STICKY;}
   if(i!=null&&"RESUME".equals(i.getAction())){paused=false;handler.postDelayed(this::startRecognition,500);return START_STICKY;}
   return START_STICKY;}
  @Override public void onDestroy(){active=false;paused=true;handler.removeCallbacksAndMessages(null);if(recognizer!=null){try{recognizer.cancel();recognizer.destroy();}catch(Exception ignored){}}super.onDestroy();}
