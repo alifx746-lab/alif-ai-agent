@@ -1,5 +1,6 @@
 
 let wakeEnabled=false;
+let voiceChatActive=false;
 
 function getNotificationItems(){
  if(!window.Nexora)return null;
@@ -9,7 +10,7 @@ function getNotificationItems(){
 async function runSmartBriefing(){
  const items=getNotificationItems();if(!items||!items.length){if(items)bubble("সারাংশ করার মতো নোটিফিকেশন নেই।","assistant");return}
  if(!window.confirm("সাম্প্রতিক নোটিফিকেশনের লেখা AI সারাংশ তৈরির জন্য NEXORA সার্ভারে পাঠানো হবে। এগোবে?"))return;
- try{const r=await fetch("/api/briefing",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({notifications:items.slice(0,8)})});const d=await r.json();if(!r.ok)throw Error(d.error||"সারাংশ তৈরি হয়নি");bubble("Smart Briefing:\n"+d.reply,"assistant");if(window.Nexora)Nexora.speak(d.reply)}catch(e){bubble(e.message,"assistant error")}
+ try{const r=await fetch("/api/briefing",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({notifications:items.slice(0,8)})});const d=await r.json();if(!r.ok)throw Error(d.error||"সারাংশ তৈরি হয়নি");bubble("Smart Briefing:\n"+d.reply,"assistant");if(voiceChatActive&&window.Nexora)Nexora.speak(d.reply)}catch(e){bubble(e.message,"assistant error")}
 }
 function setReminderFromText(text){
  const digits=text.replace(/[০-৯]/g,d=>"০১২৩৪৫৬৭৮৯".indexOf(d));
@@ -67,7 +68,7 @@ async function analyzeScreenFile(file){
   bubble("স্ক্রিনশট বিশ্লেষণ করছি…","assistant");
   const r=await fetch("/api/vision",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mimeType:file.type,imageBase64:data,question:"এই স্ক্রিনশটে কী দেখা যাচ্ছে এবং ব্যবহারকারী কী জানতে চাইতে পারে তা বাংলায় বুঝিয়ে বলো।"})});
   const out=await r.json();if(!r.ok)throw Error(out.error||"বিশ্লেষণ ব্যর্থ");
-  bubble(out.reply,"assistant");if(window.Nexora)Nexora.speak(out.reply);
+  bubble(out.reply,"assistant");if(voiceChatActive&&window.Nexora)Nexora.speak(out.reply);
  }catch(e){bubble(e.message,"assistant error")}};
  reader.readAsDataURL(file);
 }
@@ -141,6 +142,8 @@ async function send(text,forced=null){
  if(/^(?:স্বাস্থ্য সহকারী|স্বাস্থ্য বিষয়ে|health)\s*[:：—–-]?/i.test(trimmed)){bubble(text,"user");$("#status").textContent="স্বাস্থ্য-তথ্য প্রস্তুত হচ্ছে…";try{const r=await fetch("/api/health",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:trimmed.replace(/^(?:স্বাস্থ্য সহকারী|স্বাস্থ্য বিষয়ে|health)\s*[:：—–-]?/i,"")||trimmed})});const d=await r.json();if(!r.ok)throw Error(d.error||"উত্তর পাওয়া যায়নি");bubble(d.reply,"assistant");if(window.Nexora)Nexora.speak(d.reply);$("#status").textContent="প্রস্তুত"}catch(e){bubble(e.message,"assistant error")}return}
  if(/স্মার্ট হোম|smart home|লাইট অন|লাইট বন্ধ|ফ্যান অন|ফ্যান বন্ধ/i.test(trimmed)){bubble(text,"user");bubble("Smart Home নিয়ন্ত্রণের জন্য এখনো কোনো compatible hub বা device account যুক্ত করা হয়নি। সংযোগ তৈরি না হওয়া পর্যন্ত আমি ডিভাইস নিয়ন্ত্রণের দাবি করব না।","assistant");return}
  if(/wake mode বন্ধ/i.test(trimmed)&&window.Nexora){Nexora.stopWakeMode();wakeEnabled=false;return}
+ const clickMatch=trimmed.match(/^(?:স্ক্রিনে |স্ক্রিনের )?(?:বাটনে |লেখায় |লেখার উপর )?(?:ক্লিক করো|চাপ দাও|ট্যাপ করো)\s+(.+)$/i);
+ if(clickMatch&&window.Nexora){const label=clickMatch[1].trim();bubble(text,"user");if(!window.confirm("স্ক্রিনে “"+label+"” লেখা/বাটনে চাপ দেব?"))return;try{const ok=Nexora.clickOnScreen(label);bubble(ok?"“"+label+"” আইটেমে চাপ দেওয়া হয়েছে।":"আইটেমটি পাওয়া যায়নি। Accessibility অনুমতি ও দৃশ্যমান স্ক্রিন পরীক্ষা করো।","assistant");}catch(e){bubble("স্ক্রিনে ক্লিক করা যায়নি। Accessibility অনুমতি পরীক্ষা করো।","assistant error");}return;}
  const action=detectDeviceAction(text);
  if(action&&window.Nexora){bubble(text,"user");$("#status").textContent="ফোনের প্রয়োজনীয় পেজ খুলছি…";try{Nexora.deviceAction(action);$("#status").textContent="অনুরোধ পাঠানো হয়েছে"}catch(e){$("#status").textContent="কাজটি করা যায়নি"}return}
  const target=detectOpenApp(text);
@@ -154,7 +157,7 @@ async function send(text,forced=null){
   let r=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   let d=await r.json();if(!r.ok)throw Error(d.error||"সমস্যা হয়েছে");
   bubble(d.reply,"assistant");if(live)addResearchExtras(d);else history.push({role:"model",text:d.reply});
-  if(window.Nexora&&d.reply)Nexora.speak(d.reply);$("#status").textContent="প্রস্তুত";
+  if(voiceChatActive&&window.Nexora&&d.reply)Nexora.speak(d.reply);$("#status").textContent="প্রস্তুত";
  }catch(e){bubble(e.message,"assistant error");$("#status").textContent="অনুরোধ সম্পন্ন হয়নি"}
 }
 $("#form").addEventListener("submit",e=>{e.preventDefault();let t=$("#msg").value.trim();if(t){$("#msg").value="";send(t)}});
@@ -193,3 +196,6 @@ const screenButton=$("#screenButton"),screenInput=$("#screenInput");
 if(screenButton&&screenInput){screenButton.onclick=()=>screenInput.click();screenInput.onchange=()=>{const file=screenInput.files?.[0];analyzeScreenFile(file);screenInput.value="";};}
 
 const taskButton=$("#showTasks");if(taskButton)taskButton.onclick=showTasks;
+const floatingButton=$("#floatingButton");if(floatingButton)floatingButton.onclick=()=>{if(window.Nexora)Nexora.enableFloating()};
+const accessibilityButton=$("#accessibilityButton");if(accessibilityButton)accessibilityButton.onclick=()=>{if(window.Nexora)Nexora.openAccessibilitySettings()};
+const voiceChatButton=$("#voiceChat");if(voiceChatButton)voiceChatButton.onclick=()=>{if(!window.Nexora)return;if(!voiceChatActive){voiceChatActive=true;Nexora.setVoiceChat(true);voiceChatButton.textContent="কথোপকথন বন্ধ";Nexora.listen();}else{voiceChatActive=false;Nexora.setVoiceChat(false);voiceChatButton.textContent="সরাসরি কথা বলো";}};
