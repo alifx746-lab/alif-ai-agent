@@ -70,6 +70,33 @@ app.post("/api/image",async(req,res)=>{
  }catch(e){console.error("Image generation error",e?.message);res.status(502).json({error:"ছবি তৈরি করা যায়নি। Image model access ও API quota পরীক্ষা করুন।"});}
 });
 
+app.post("/api/image-edit",async(req,res)=>{
+ const prompt=typeof req.body?.prompt==="string"?req.body.prompt.trim().slice(0,1200):"";
+ const mimeType=String(req.body?.mimeType||"");
+ const data=typeof req.body?.imageBase64==="string"?req.body.imageBase64:"";
+ if(!prompt||!["image/jpeg","image/png","image/webp"].includes(mimeType)||!data||data.length>10_000_000)return res.status(400).json({error:"একটি ছবি ও সম্পাদনার নির্দেশনা দাও (সর্বোচ্চ প্রায় 7 MB)।"});
+ if(!ai)return res.status(503).json({error:"AI সার্ভার প্রস্তুত নয়।"});
+ try{
+  const out=await ai.models.generateContent({model:imageModel,contents:[{role:"user",parts:[{text:"Edit the supplied image according to this request while preserving unrelated details: "+prompt},{inlineData:{mimeType,data}}]}],config:{responseModalities:["TEXT","IMAGE"]}});
+  const parts=out.candidates?.[0]?.content?.parts||[];
+  const img=parts.find(p=>p.inlineData?.data);
+  const caption=parts.find(p=>p.text)?.text||"ছবি সম্পাদনা হয়েছে।";
+  if(!img)return res.status(502).json({error:caption||"সম্পাদিত ছবি পাওয়া যায়নি।"});
+  res.json({caption,imageBase64:img.inlineData.data,mimeType:img.inlineData.mimeType||"image/png"});
+ }catch(e){console.error("Image editing error",e?.message);res.status(502).json({error:"ছবি সম্পাদনা করা যায়নি। Image model access ও API quota পরীক্ষা করো।"});}
+});
+
+app.post("/api/briefing",async(req,res)=>{
+ const items=Array.isArray(req.body?.notifications)?req.body.notifications.slice(0,8):[];
+ if(!items.length)return res.status(400).json({error:"সারাংশ করার মতো নোটিফিকেশন নেই।"});
+ if(!ai)return res.status(503).json({error:"AI সার্ভার প্রস্তুত নয়।"});
+ try{
+  const safe=items.map(x=>({title:String(x?.title||"").slice(0,120),text:String(x?.text||"").slice(0,300)}));
+  const out=await ai.models.generateContent({model,contents:"নিচের ব্যবহারকারী-অনুমোদিত নোটিফিকেশনগুলোর ছোট বাংলা সারাংশ দাও। OTP, verification code, password বা ব্যক্তিগত নম্বর থাকলে সেগুলো পুনরাবৃত্তি করবে না। জরুরি বা করণীয় বিষয় আলাদা করে বলো; কোনো বার্তার হয়ে উত্তর পাঠাবে না।\n"+JSON.stringify(safe),config:{systemInstruction:SYSTEM}});
+  res.json({reply:out.text||"সারাংশ তৈরি হয়নি।"});
+ }catch(e){console.error("Notification briefing error",e?.message);res.status(502).json({error:"Smart Briefing তৈরি করা যায়নি।"});}
+});
+
 app.post("/api/vision",async(req,res)=>{
  const mimeType=String(req.body?.mimeType||"");
  const data=typeof req.body?.imageBase64==="string"?req.body.imageBase64:"";
