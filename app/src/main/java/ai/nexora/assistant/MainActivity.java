@@ -19,13 +19,28 @@ import android.content.SharedPreferences;
 import java.util.*;
 
 public class MainActivity extends Activity {
- WebView web; SpeechRecognizer speech; TextToSpeech tts; static final int MIC=72; boolean wakeMode=false; boolean wakeAwaitingCommand=false; boolean pendingListen=false; Handler handler=new Handler();
+ WebView web; SpeechRecognizer speech; TextToSpeech tts; ValueCallback<Uri[]> filePathCallback; static final int MIC=72; static final int FILE_CHOOSER=73; boolean wakeMode=false; boolean wakeAwaitingCommand=false; boolean pendingListen=false; Handler handler=new Handler();
  public void onCreate(Bundle b){
   super.onCreate(b);
   LinearLayout root=new LinearLayout(this); root.setOrientation(1);
   web=new WebView(this); root.addView(web,new LinearLayout.LayoutParams(-1,-1)); setContentView(root);
   WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
-  web.addJavascriptInterface(new Bridge(),"Nexora"); web.setWebViewClient(new WebViewClient()); web.setWebChromeClient(new WebChromeClient());
+  web.addJavascriptInterface(new Bridge(),"Nexora"); web.setWebViewClient(new WebViewClient()); web.setWebChromeClient(new WebChromeClient(){
+   @Override public boolean onJsConfirm(WebView view,String url,String message,JsResult result){
+    new AlertDialog.Builder(MainActivity.this).setMessage(message).setPositiveButton("হ্যাঁ",(d,w)->result.confirm()).setNegativeButton("বাতিল",(d,w)->result.cancel()).setOnCancelListener(d->result.cancel()).show();return true;
+   }
+   @Override public boolean onJsPrompt(WebView view,String url,String message,String defaultValue,JsPromptResult result){
+    EditText input=new EditText(MainActivity.this);input.setSingleLine(true);input.setText(defaultValue==null?"":defaultValue);
+    new AlertDialog.Builder(MainActivity.this).setTitle(message).setView(input).setPositiveButton("ঠিক আছে",(d,w)->result.confirm(input.getText().toString())).setNegativeButton("বাতিল",(d,w)->result.cancel()).setOnCancelListener(d->result.cancel()).show();return true;
+   }
+   @Override public boolean onJsAlert(WebView view,String url,String message,JsResult result){
+    new AlertDialog.Builder(MainActivity.this).setMessage(message).setPositiveButton("ঠিক আছে",(d,w)->result.confirm()).setOnCancelListener(d->result.confirm()).show();return true;
+   }
+   @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){
+    if(filePathCallback!=null)filePathCallback.onReceiveValue(null);filePathCallback=callback;
+    try{startActivityForResult(params.createIntent(),FILE_CHOOSER);return true;}catch(Exception e){filePathCallback=null;callback.onReceiveValue(null);toast("ফাইল বাছাই করা যায়নি");return false;}
+   }
+  });
   tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){int result=tts.setLanguage(Locale.forLanguageTag("bn-BD"));if(result==TextToSpeech.LANG_MISSING_DATA||result==TextToSpeech.LANG_NOT_SUPPORTED)tts.setLanguage(Locale.forLanguageTag("bn-IN"));}});
   showPermissionWelcome();
   String url=getString(getResources().getIdentifier("backend_url","string",getPackageName()));
@@ -170,6 +185,7 @@ public class MainActivity extends Activity {
   }catch(Exception e){if(speech!=null){try{speech.destroy();}catch(Exception ignored){}speech=null;}voiceError("ভয়েস চালু হয়নি। Google Speech Services ও Microphone permission পরীক্ষা করো।");}
  }
  public void onRequestPermissionsResult(int r,String[]p,int[]g){super.onRequestPermissionsResult(r,p,g);if(r==MIC){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED){if(pendingListen){pendingListen=false;startListen();}else voiceStatus("Microphone অনুমতি চালু হয়েছে। এখন মাইক্রোফোন চাপো।");}else{pendingListen=false;wakeMode=false;if(web!=null)web.evaluateJavascript("if(window.nexoraWakeModeDenied)window.nexoraWakeModeDenied()",null);voiceError("Microphone permission প্রয়োজন। Android Settings থেকে অনুমতি দাও।");}}}
+ protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==FILE_CHOOSER){if(filePathCallback==null)return;Uri[] results=WebChromeClient.FileChooserParams.parseResult(resultCode,data);filePathCallback.onReceiveValue(results);filePathCallback=null;}}
  public void onBackPressed(){if(wakeMode){wakeMode=false;handler.removeCallbacksAndMessages(null);if(speech!=null){speech.destroy();speech=null;}voiceStatus("Wake Mode বন্ধ হয়েছে");}if(web.canGoBack())web.goBack();else super.onBackPressed();}
  protected void onDestroy(){wakeMode=false;pendingListen=false;handler.removeCallbacksAndMessages(null);if(speech!=null){speech.destroy();speech=null;}if(tts!=null)tts.shutdown();if(web!=null)web.destroy();super.onDestroy();}
 }
