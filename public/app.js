@@ -132,6 +132,7 @@ checkBackendStatus();
 
 const wakeButton=$("#wakeMode");
 if(wakeButton)wakeButton.onclick=()=>{if(!window.Nexora)return;if(!wakeEnabled){Nexora.startWakeMode();wakeEnabled=true;wakeButton.textContent="Wake Mode বন্ধ";}else{Nexora.stopWakeMode();wakeEnabled=false;wakeButton.textContent="Wake Mode চালু";}};
+window.nexoraWakeModeDenied=()=>{wakeEnabled=false;if(wakeButton)wakeButton.textContent="Wake Mode চালু";};
 const notificationButton=$("#readNotifications");
 if(notificationButton)notificationButton.onclick=readNexoraNotifications;
 const screenButton=$("#screenButton"),screenInput=$("#screenInput");
