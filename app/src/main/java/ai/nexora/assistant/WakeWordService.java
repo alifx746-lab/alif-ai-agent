@@ -42,10 +42,22 @@ public class WakeWordService extends Service {
        waitingForCommand=false;
        if(commandTimeout!=null)handler.removeCallbacks(commandTimeout);
        Intent out=new Intent(ACTION_WAKE);out.setPackage(getPackageName());out.putExtra("command",heard);sendBroadcast(out);
-      } else if(lower.contains("hey nexora")||lower.contains("হেই নেক্সোরা")||lower.contains("হে নেক্সোরা")||lower.contains("নেক্সোরা")){
-       waitingForCommand=true;
-       Intent out=new Intent(ACTION_WAKE);out.setPackage(getPackageName());out.putExtra("wake",true);sendBroadcast(out);
-       commandTimeout=()->{waitingForCommand=false;};handler.postDelayed(commandTimeout,8000);
+      } else {
+       int wakeAt=lower.indexOf("hey nexora");
+       int wakeLength="hey nexora".length();
+       if(wakeAt<0){wakeAt=lower.indexOf("হেই নেক্সোরা");wakeLength="হেই নেক্সোরা".length();}
+       if(wakeAt<0){wakeAt=lower.indexOf("হে নেক্সোরা");wakeLength="হে নেক্সোরা".length();}
+       if(wakeAt<0){wakeAt=lower.indexOf("নেক্সোরা");wakeLength="নেক্সোরা".length();}
+       if(wakeAt>=0){
+        Intent wake=new Intent(ACTION_WAKE);wake.setPackage(getPackageName());wake.putExtra("wake",true);sendBroadcast(wake);
+        String command=heard.substring(Math.min(heard.length(),wakeAt+wakeLength)).replaceFirst("^[\\s,，।:：-]+","");
+        if(!command.trim().isEmpty()){
+         Intent out=new Intent(ACTION_WAKE);out.setPackage(getPackageName());out.putExtra("command",command.trim());sendBroadcast(out);
+        }else{
+         waitingForCommand=true;
+         commandTimeout=()->{waitingForCommand=false;};handler.postDelayed(commandTimeout,10000);
+        }
+       }
       }
      }
      schedule();
