@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void setVoiceChat(boolean enabled){voiceChatActive=enabled;if(!enabled&&speech!=null){try{speech.cancel();}catch(Exception ignored){}}}
  }
 
- void ensureWakeSetup(){
+ void handlePendingCommand(){if(web==null)return;String pending=getSharedPreferences("nexora_overlay",MODE_PRIVATE).getString("pending_command","");if(!pending.isEmpty()){getSharedPreferences("nexora_overlay",MODE_PRIVATE).edit().remove("pending_command").apply();web.evaluateJavascript("if(window.nexoraVoiceResult)window.nexoraVoiceResult("+org.json.JSONObject.quote(pending)+")",null);}}\n void ensureWakeSetup(){
   if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);return;}
   if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},74);return;}
   if(!Settings.canDrawOverlays(this)){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));return;}
@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
   try{Intent service=new Intent(this,WakeWordService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(service);else startService(service);toast("Hey Nexora চালু হয়েছে।");}catch(Exception e){toast("Wake-up চালু হয়নি। আবার চেষ্টা করো।");}
  }
  void startFloating(){if(Settings.canDrawOverlays(this))try{startService(new Intent(this,FloatingBubbleService.class));}catch(Exception e){toast("Floating Logo চালু হয়নি");}}
- @Override protected void onResume(){super.onResume();SharedPreferences p=getSharedPreferences("nexora_setup",MODE_PRIVATE);if(p.getBoolean("bubble_requested",false)&&Settings.canDrawOverlays(this))startFloating();if(p.getBoolean("wake_requested",false)&&Settings.canDrawOverlays(this)&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED&&(Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)){try{Intent i=new Intent(this,WakeWordService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}catch(Exception ignored){}}}
+ @Override protected void onResume(){super.onResume();if(web!=null)web.postDelayed(()->handlePendingCommand(),500);SharedPreferences p=getSharedPreferences("nexora_setup",MODE_PRIVATE);if(p.getBoolean("bubble_requested",false)&&Settings.canDrawOverlays(this))startFloating();if(p.getBoolean("wake_requested",false)&&Settings.canDrawOverlays(this)&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED&&(Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)){try{Intent i=new Intent(this,WakeWordService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}catch(Exception ignored){}}}
  void showPermissionWelcome(){
   SharedPreferences prefs=getSharedPreferences("nexora_setup",MODE_PRIVATE);
   if(prefs.getBoolean("welcome_shown",false))return;
