@@ -13,7 +13,7 @@ public class FloatingBubbleService extends Service {
  private WindowManager wm; private View bubble; private BroadcastReceiver wakeReceiver;
  @Override public void onCreate(){super.onCreate();wm=(WindowManager)getSystemService(WINDOW_SERVICE);showBubble();
   wakeReceiver=new BroadcastReceiver(){public void onReceive(Context c,Intent i){if(bubble!=null){bubble.setVisibility(View.VISIBLE);bubble.setAlpha(1f);bubble.setContentDescription("NEXORA জেগে উঠেছে");}String cmd=i.getStringExtra("command");if(cmd!=null&&!cmd.isEmpty())getSharedPreferences("nexora_overlay",MODE_PRIVATE).edit().putString("pending_command",cmd).apply();}};
-  registerReceiver(wakeReceiver,new IntentFilter(WakeWordService.ACTION_WAKE),RECEIVER_NOT_EXPORTED);
+  if(Build.VERSION.SDK_INT>=33)registerReceiver(wakeReceiver,new IntentFilter(WakeWordService.ACTION_WAKE),RECEIVER_NOT_EXPORTED);else registerReceiver(wakeReceiver,new IntentFilter(WakeWordService.ACTION_WAKE));
  }
  private void showBubble(){
   if(!Settings.canDrawOverlays(this)){stopSelf();return;}
