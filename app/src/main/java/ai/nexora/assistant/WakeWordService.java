@@ -9,7 +9,8 @@ import java.util.*;
 public class WakeWordService extends Service {
  public static final String ACTION_WAKE="ai.nexora.assistant.WAKE_DETECTED";
  private SpeechRecognizer recognizer;
- private boolean active=true, waitingForCommand=false;
+ private boolean active=true, waitingForCommand=false, paused=false;
+ private Runnable commandTimeout;
  private Handler handler=new Handler();
  @Override public void onCreate(){super.onCreate();startForeground(41,notification());startRecognition();}
  private Notification notification(){
@@ -17,10 +18,11 @@ public class WakeWordService extends Service {
   if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel(channel,"NEXORA Wake-up",NotificationManager.IMPORTANCE_LOW);getSystemService(NotificationManager.class).createNotificationChannel(c);}
   Intent stop=new Intent(this,WakeWordService.class);stop.setAction("STOP");
   PendingIntent pi=PendingIntent.getService(this,42,stop,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-  return new Notification.Builder(this,channel).setSmallIcon(R.drawable.ic_nexora_launcher).setContentTitle("NEXORA Wake-up চালু").setContentText("“Hey Nexora” বললে সহকারী জেগে উঠবে").setOngoing(true).addAction(0,"বন্ধ করুন",pi).build();
+  Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,channel):new Notification.Builder(this);
+  return builder.setSmallIcon(R.drawable.ic_nexora_launcher).setContentTitle("NEXORA Wake-up চালু").setContentText("“Hey Nexora” বললে সহকারী জেগে উঠবে").setOngoing(true).addAction(0,"বন্ধ করুন",pi).build();
  }
  private void startRecognition(){
-  if(!active)return;
+  if(!active||paused)return;
   try{
    if(!SpeechRecognizer.isRecognitionAvailable(this)){stopSelf();return;}
    if(recognizer!=null){try{recognizer.destroy();}catch(Exception ignored){}}
@@ -38,10 +40,12 @@ public class WakeWordService extends Service {
       String heard=list.get(0), lower=heard.toLowerCase(Locale.ROOT);
       if(waitingForCommand){
        waitingForCommand=false;
+       if(commandTimeout!=null)handler.removeCallbacks(commandTimeout);
        Intent out=new Intent(ACTION_WAKE);out.setPackage(getPackageName());out.putExtra("command",heard);sendBroadcast(out);
       } else if(lower.contains("hey nexora")||lower.contains("হেই নেক্সোরা")||lower.contains("হে নেক্সোরা")||lower.contains("নেক্সোরা")){
        waitingForCommand=true;
        Intent out=new Intent(ACTION_WAKE);out.setPackage(getPackageName());out.putExtra("wake",true);sendBroadcast(out);
+       commandTimeout=()->{waitingForCommand=false;};handler.postDelayed(commandTimeout,8000);
       }
      }
      schedule();
@@ -57,8 +61,9 @@ public class WakeWordService extends Service {
    recognizer.startListening(i);
   }catch(Exception e){schedule();}
  }
- private void schedule(){if(active)handler.postDelayed(this::startRecognition,900);}
- @Override public int onStartCommand(Intent i,int f,int id){if(i!=null&&"STOP".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}return START_STICKY;}
- @Override public void onDestroy(){active=false;handler.removeCallbacksAndMessages(null);if(recognizer!=null){try{recognizer.cancel();recognizer.destroy();}catch(Exception ignored){}}super.onDestroy();}
+ private void schedule(){if(active&&!paused)handler.postDelayed(this::startRecognition,900);}
+ @Override public int onStartCommand(Intent i,int f,int id){if(i!=null&&"STOP".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}
+  if(i!=null&&"PAUSE".equals(i.getAction())){paused=true;if(recognizer!=null){try{recognizer.cancel();recognizer.destroy();}catch(Exception ignored){}recognizer=null;}handler.removeCallbacksAndMessages(null);return START_STICKY;}\n  if(i!=null&&"RESUME".equals(i.getAction())){paused=false;handler.postDelayed(this::startRecognition,500);return START_STICKY;}\n  return START_STICKY;}
+ @Override public void onDestroy(){active=false;paused=true;handler.removeCallbacksAndMessages(null);if(recognizer!=null){try{recognizer.cancel();recognizer.destroy();}catch(Exception ignored){}}super.onDestroy();}
  @Override public IBinder onBind(Intent i){return null;}
 }
