@@ -12,11 +12,10 @@ app.use(express.static("public"));
 
 const key=process.env.GEMINI_API_KEY;
 const model=process.env.GEMINI_MODEL||"gemini-3.8-flash";
-const imageModel=process.env.GEMINI_IMAGE_MODEL||"gemini-2.5-flash-image";
 const ai=key?new GoogleGenAI({apiKey:key}):null;
 const SYSTEM="তুমি NEXORA AI, বাংলা-প্রথম ব্যক্তিগত AI সহকারী। সহজ, সংক্ষিপ্ত, বয়স-উপযোগী বাংলায় উত্তর দাও। ফোনে কোনো কাজ করা হয়েছে বলে দাবি করবে না; ফোনের কাজ Android অ্যাপ আলাদাভাবে করবে। পাসওয়ার্ড, OTP বা API key চাইবে না। বিপজ্জনক নির্দেশনা দেবে না। বর্তমান তথ্য নিশ্চিত না হলে তা স্পষ্ট বলবে।";
 
-app.get("/api/status",(_req,res)=>res.json({ok:true,configured:Boolean(ai),app:"NEXORA AI",model,imageModel,features:{chat:true,webSearch:Boolean(ai),weather:Boolean(ai),health:Boolean(ai),imageGeneration:Boolean(ai),imageEditing:Boolean(ai),screenAnalysis:Boolean(ai),tasks:"local",voice:"android-speech-recognizer"}}));
+app.get("/api/status",(_req,res)=>res.json({ok:true,configured:Boolean(ai),app:"NEXORA AI",model,features:{chat:true,webSearch:Boolean(ai),weather:Boolean(ai),health:Boolean(ai),screenAnalysis:Boolean(ai),tasks:"local",voice:"android-speech-recognizer"}}));
 
 function extractSources(response){
  const meta=response.candidates?.[0]?.groundingMetadata||{};
@@ -54,36 +53,6 @@ app.post("/api/health",async(req,res)=>{
   const out=await ai.models.generateContent({model,contents:prompt,config:{systemInstruction:SYSTEM}});
   res.json({reply:out.text||"এ বিষয়ে নির্ভরযোগ্য উত্তর তৈরি হয়নি।"});
  }catch(e){console.error("Health info error",e?.message||e);res.status(502).json({error:"স্বাস্থ্য-তথ্য এখন পাওয়া যাচ্ছে না: "+String(e?.message||"AI error").slice(0,200)});}
-});
-
-app.post("/api/image",async(req,res)=>{
- const prompt=typeof req.body?.prompt==="string"?req.body.prompt.trim().slice(0,1500):"";
- if(!prompt)return res.status(400).json({error:"ছবির বর্ণনা লিখুন।"});
- if(!ai)return res.status(503).json({error:"AI সার্ভার প্রস্তুত নয়।"});
- try{
-  const out=await ai.models.generateContent({model:imageModel,contents:prompt,config:{responseModalities:["TEXT","IMAGE"]}});
-  const parts=out.candidates?.[0]?.content?.parts||[];
-  const img=parts.find(p=>p.inlineData?.data);
-  const caption=parts.find(p=>p.text)?.text||"ছবি তৈরি হয়েছে।";
-  if(!img)return res.status(502).json({error:caption||"এই মডেল থেকে ছবি পাওয়া যায়নি।"});
-  res.json({caption,imageBase64:img.inlineData.data,mimeType:img.inlineData.mimeType||"image/png"});
- }catch(e){console.error("Image generation error",e?.message||e);res.status(502).json({error:"ছবি তৈরি করা যায়নি: "+String(e?.message||"Image model error").slice(0,240)});}
-});
-
-app.post("/api/image-edit",async(req,res)=>{
- const prompt=typeof req.body?.prompt==="string"?req.body.prompt.trim().slice(0,1200):"";
- const mimeType=String(req.body?.mimeType||"");
- const data=typeof req.body?.imageBase64==="string"?req.body.imageBase64:"";
- if(!prompt||!["image/jpeg","image/png","image/webp"].includes(mimeType)||!data||data.length>10_000_000)return res.status(400).json({error:"একটি ছবি ও সম্পাদনার নির্দেশনা দাও (সর্বোচ্চ প্রায় 7 MB)।"});
- if(!ai)return res.status(503).json({error:"AI সার্ভার প্রস্তুত নয়।"});
- try{
-  const out=await ai.models.generateContent({model:imageModel,contents:[{role:"user",parts:[{text:"Edit the supplied image according to this request while preserving unrelated details: "+prompt},{inlineData:{mimeType,data}}]}],config:{responseModalities:["TEXT","IMAGE"]}});
-  const parts=out.candidates?.[0]?.content?.parts||[];
-  const img=parts.find(p=>p.inlineData?.data);
-  const caption=parts.find(p=>p.text)?.text||"ছবি সম্পাদনা হয়েছে।";
-  if(!img)return res.status(502).json({error:caption||"সম্পাদিত ছবি পাওয়া যায়নি।"});
-  res.json({caption,imageBase64:img.inlineData.data,mimeType:img.inlineData.mimeType||"image/png"});
- }catch(e){console.error("Image editing error",e?.message||e);res.status(502).json({error:"ছবি সম্পাদনা করা যায়নি: "+String(e?.message||"Image model error").slice(0,240)});}
 });
 
 app.post("/api/briefing",async(req,res)=>{
