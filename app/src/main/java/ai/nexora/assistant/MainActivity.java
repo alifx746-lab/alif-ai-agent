@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
   if(url.startsWith("https://"))web.loadUrl(url); else web.loadData("<h3>NEXORA AI</h3><p>Backend URL সেট করা হয়নি।</p>","text/html","UTF-8");
  }
  class Bridge {
-  @JavascriptInterface public void listen(){runOnUiThread(()->{pendingListen=true;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);else{pendingListen=false;startListen();}});}
+  @JavascriptInterface public void listen(){runOnUiThread(()->{pauseWakeServiceForManualListen();pendingListen=true;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);else{pendingListen=false;startListen();}});}
   @JavascriptInterface public void speak(String text){runOnUiThread(()->{if(tts!=null)tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,"nexora");});}
   @JavascriptInterface public void openApp(String name){runOnUiThread(()->launchMatchingApp(name));}
   @JavascriptInterface public void deviceAction(String action){runOnUiThread(()->runDeviceAction(action));}
@@ -68,6 +68,8 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void setVoiceChat(boolean enabled){runOnUiThread(()->{voiceChatActive=enabled;if(enabled){try{startService(new Intent(MainActivity.this,WakeWordService.class).setAction("PAUSE"));}catch(Exception ignored){}}else{if(speech!=null){try{speech.cancel();speech.destroy();}catch(Exception ignored){}speech=null;}SharedPreferences p=getSharedPreferences("nexora_setup",MODE_PRIVATE);if(p.getBoolean("wake_requested",false)){try{Intent i=new Intent(MainActivity.this,WakeWordService.class).setAction("RESUME");if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}catch(Exception ignored){}}}});}
  }
 
+ void pauseWakeServiceForManualListen(){SharedPreferences p=getSharedPreferences("nexora_setup",MODE_PRIVATE);if(p.getBoolean("wake_requested",false))try{startService(new Intent(this,WakeWordService.class).setAction("PAUSE"));}catch(Exception ignored){}}
+ void resumeWakeServiceIfNeeded(){if(voiceChatActive)return;SharedPreferences p=getSharedPreferences("nexora_setup",MODE_PRIVATE);if(p.getBoolean("wake_requested",false)&&Settings.canDrawOverlays(this)&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)try{Intent i=new Intent(this,WakeWordService.class).setAction("RESUME");if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}catch(Exception ignored){}}
  void handlePendingCommand(){if(web==null)return;String pending=getSharedPreferences("nexora_overlay",MODE_PRIVATE).getString("pending_command","");if(!pending.isEmpty()){getSharedPreferences("nexora_overlay",MODE_PRIVATE).edit().remove("pending_command").apply();web.evaluateJavascript("if(window.nexoraVoiceResult)window.nexoraVoiceResult("+org.json.JSONObject.quote(pending)+")",null);}}
  void ensureWakeSetup(){
   if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);return;}
@@ -188,7 +190,7 @@ public class MainActivity extends Activity {
      public void onError(int e){
       if(speech!=null){try{speech.destroy();}catch(Exception ignored){}speech=null;}
       if(wakeMode){voiceStatus("Wake Mode আবার শুনছে…");handler.postDelayed(()->{if(wakeMode)startListen();},1200);}
-      else voiceError(speechError(e));
+      else{voiceError(speechError(e));resumeWakeServiceIfNeeded();}
      }
      public void onResults(Bundle b){
       ArrayList<String>a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
