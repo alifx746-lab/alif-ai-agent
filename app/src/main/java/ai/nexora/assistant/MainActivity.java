@@ -204,7 +204,8 @@ public class MainActivity extends Activity {
          if(p>=0){String command=heard.substring(p+(english?6:"নেক্সোরা".length())).trim();if(command.isEmpty()){wakeAwaitingCommand=true;if(tts!=null)tts.speak("বলুন, কী করতে পারি?",TextToSpeech.QUEUE_FLUSH,null,"wake");}else if(web!=null)web.evaluateJavascript("window.nexoraVoiceResult("+org.json.JSONObject.quote(command)+")",null);}
         }
        }else if(web!=null)web.evaluateJavascript("window.nexoraVoiceResult("+org.json.JSONObject.quote(heard)+")",null);
-      }else if(!wakeMode)voiceError("কথা বোঝা যায়নি। আবার চেষ্টা করো।");
+       if(!voiceChatActive)resumeWakeServiceIfNeeded();
+      }else if(!wakeMode){voiceError("কথা বোঝা যায়নি। আবার চেষ্টা করো।");resumeWakeServiceIfNeeded();}
       if(wakeMode)handler.postDelayed(()->{if(wakeMode)startListen();},800);
      }
      public void onPartialResults(Bundle b){} public void onEvent(int e,Bundle b){}
