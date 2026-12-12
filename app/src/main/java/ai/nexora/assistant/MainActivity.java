@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
   LinearLayout root=new LinearLayout(this); root.setOrientation(1);
   web=new WebView(this); root.addView(web,new LinearLayout.LayoutParams(-1,-1)); setContentView(root);
   WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
-  web.addJavascriptInterface(new Bridge(),"Nexora"); web.setWebViewClient(new WebViewClient()); web.setWebChromeClient(new WebChromeClient(){
+  web.addJavascriptInterface(new Bridge(),"Nexora"); web.setWebViewClient(new WebViewClient(){@Override public void onPageFinished(WebView view,String url){super.onPageFinished(view,url);String pending=getSharedPreferences("nexora_overlay",MODE_PRIVATE).getString("pending_command","");if(!pending.isEmpty()){getSharedPreferences("nexora_overlay",MODE_PRIVATE).edit().remove("pending_command").apply();view.evaluateJavascript("if(window.nexoraVoiceResult)window.nexoraVoiceResult("+org.json.JSONObject.quote(pending)+")",null);}}}); web.setWebChromeClient(new WebChromeClient(){
    @Override public boolean onJsConfirm(WebView view,String url,String message,JsResult result){
     new AlertDialog.Builder(MainActivity.this).setMessage(message).setPositiveButton("হ্যাঁ",(d,w)->result.confirm()).setNegativeButton("বাতিল",(d,w)->result.cancel()).setOnCancelListener(d->result.cancel()).show();return true;
    }
@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
     try{startActivityForResult(params.createIntent(),FILE_CHOOSER);return true;}catch(Exception e){filePathCallback=null;callback.onReceiveValue(null);toast("ফাইল বাছাই করা যায়নি");return false;}
    }
   });
-  tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){int result=tts.setLanguage(Locale.forLanguageTag("bn-BD"));if(result==TextToSpeech.LANG_MISSING_DATA||result==TextToSpeech.LANG_NOT_SUPPORTED)tts.setLanguage(Locale.forLanguageTag("bn-IN"));}});
+  tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){int result=tts.setLanguage(Locale.forLanguageTag("bn-BD"));if(result==TextToSpeech.LANG_MISSING_DATA||result==TextToSpeech.LANG_NOT_SUPPORTED)tts.setLanguage(Locale.forLanguageTag("bn-IN"));tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener(){public void onStart(String id){} public void onError(String id){} public void onDone(String id){if(voiceChatActive)handler.postDelayed(()->{if(voiceChatActive)startListen();},400);}});}});
   showPermissionWelcome();
   String url=getString(getResources().getIdentifier("backend_url","string",getPackageName()));
   if(url.startsWith("https://"))web.loadUrl(url); else web.loadData("<h3>NEXORA AI</h3><p>Backend URL সেট করা হয়নি।</p>","text/html","UTF-8");
@@ -212,7 +212,7 @@ public class MainActivity extends Activity {
    speech.startListening(i);
   }catch(Exception e){if(speech!=null){try{speech.destroy();}catch(Exception ignored){}speech=null;}voiceError("ভয়েস চালু হয়নি। Google Speech Services ও Microphone permission পরীক্ষা করো।");}
  }
- public void onRequestPermissionsResult(int r,String[]p,int[]g){super.onRequestPermissionsResult(r,p,g);if(r==74){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)ensureWakeSetup();else toast("Notification অনুমতি ছাড়া Wake-up চালু নাও হতে পারে।");}if(r==MIC){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED){if(pendingListen){pendingListen=false;startListen();}else voiceStatus("Microphone অনুমতি চালু হয়েছে। এখন মাইক্রোফোন চাপো।");}else{pendingListen=false;wakeMode=false;if(web!=null)web.evaluateJavascript("if(window.nexoraWakeModeDenied)window.nexoraWakeModeDenied()",null);voiceError("Microphone permission প্রয়োজন। Android Settings থেকে অনুমতি দাও।");}}}
+ public void onRequestPermissionsResult(int r,String[]p,int[]g){super.onRequestPermissionsResult(r,p,g);if(r==74){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)ensureWakeSetup();else toast("Notification অনুমতি ছাড়া Wake-up চালু নাও হতে পারে।");}if(r==MIC){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED){if(getSharedPreferences("nexora_setup",MODE_PRIVATE).getBoolean("wake_requested",false)){ensureWakeSetup();}if(pendingListen){pendingListen=false;startListen();}else voiceStatus("Microphone অনুমতি চালু হয়েছে। এখন মাইক্রোফোন চাপো।");}else{pendingListen=false;wakeMode=false;if(web!=null)web.evaluateJavascript("if(window.nexoraWakeModeDenied)window.nexoraWakeModeDenied()",null);voiceError("Microphone permission প্রয়োজন। Android Settings থেকে অনুমতি দাও।");}}}
  protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==FILE_CHOOSER){if(filePathCallback==null)return;Uri[] results=WebChromeClient.FileChooserParams.parseResult(resultCode,data);filePathCallback.onReceiveValue(results);filePathCallback=null;}}
  public void onBackPressed(){if(wakeMode){wakeMode=false;handler.removeCallbacksAndMessages(null);if(speech!=null){speech.destroy();speech=null;}voiceStatus("Wake Mode বন্ধ হয়েছে");}if(web.canGoBack())web.goBack();else super.onBackPressed();}
  protected void onDestroy(){wakeMode=false;pendingListen=false;handler.removeCallbacksAndMessages(null);if(speech!=null){speech.destroy();speech=null;}if(tts!=null)tts.shutdown();if(web!=null)web.destroy();super.onDestroy();}
