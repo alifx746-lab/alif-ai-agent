@@ -19,20 +19,20 @@ import android.content.SharedPreferences;
 import java.util.*;
 
 public class MainActivity extends Activity {
- WebView web; SpeechRecognizer speech; TextToSpeech tts; static final int MIC=72; boolean wakeMode=false; Handler handler=new Handler();
+ WebView web; SpeechRecognizer speech; TextToSpeech tts; static final int MIC=72; boolean wakeMode=false; boolean pendingListen=false; Handler handler=new Handler();
  public void onCreate(Bundle b){
   super.onCreate(b);
   LinearLayout root=new LinearLayout(this); root.setOrientation(1);
   web=new WebView(this); root.addView(web,new LinearLayout.LayoutParams(-1,-1)); setContentView(root);
   WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
   web.addJavascriptInterface(new Bridge(),"Nexora"); web.setWebViewClient(new WebViewClient()); web.setWebChromeClient(new WebChromeClient());
-  tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS)tts.setLanguage(new Locale("bn","BD"));});
+  tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){int result=tts.setLanguage(Locale.forLanguageTag("bn-BD"));if(result==TextToSpeech.LANG_MISSING_DATA||result==TextToSpeech.LANG_NOT_SUPPORTED)tts.setLanguage(Locale.forLanguageTag("bn-IN"));}});
   showPermissionWelcome();
   String url=getString(getResources().getIdentifier("backend_url","string",getPackageName()));
   if(url.startsWith("https://"))web.loadUrl(url); else web.loadData("<h3>NEXORA AI</h3><p>Backend URL সেট করা হয়নি।</p>","text/html","UTF-8");
  }
  class Bridge {
-  @JavascriptInterface public void listen(){runOnUiThread(()->{if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);else startListen();});}
+  @JavascriptInterface public void listen(){runOnUiThread(()->{pendingListen=true;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);else{pendingListen=false;startListen();}});}
   @JavascriptInterface public void speak(String text){runOnUiThread(()->{if(tts!=null)tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,"nexora");});}
   @JavascriptInterface public void openApp(String name){runOnUiThread(()->launchMatchingApp(name));}
   @JavascriptInterface public void deviceAction(String action){runOnUiThread(()->runDeviceAction(action));}
@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
   @JavascriptInterface public String readNotifications(){return getSharedPreferences("nexora_notifications",MODE_PRIVATE).getString("items","[]");}
   @JavascriptInterface public void sendWhatsApp(String message){runOnUiThread(()->{try{Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/?text="+Uri.encode(message)));i.setPackage("com.whatsapp");startActivitySafe(i,"WhatsApp পাওয়া যায়নি");}catch(Exception e){toast("WhatsApp খোলা যায়নি");}});}
   @JavascriptInterface public void setAlarm(int hour,int minute,String label){runOnUiThread(()->{Intent i=new Intent(AlarmClock.ACTION_SET_ALARM);i.putExtra(AlarmClock.EXTRA_HOUR,hour);i.putExtra(AlarmClock.EXTRA_MINUTES,minute);i.putExtra(AlarmClock.EXTRA_MESSAGE,label);i.putExtra(AlarmClock.EXTRA_SKIP_UI,false);startActivitySafe(i,"অ্যালার্ম অ্যাপ পাওয়া যায়নি");});}
-  @JavascriptInterface public void startWakeMode(){runOnUiThread(()->{wakeMode=true;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);toast("Microphone অনুমতি দিলে Wake Mode চালু করতে পারবে");return;}toast("Wake Mode চালু। অ্যাপ খোলা রাখো এবং 'NEXORA' বলে কমান্ড দাও।");startListen();});}
+  @JavascriptInterface public void startWakeMode(){runOnUiThread(()->{wakeMode=true;pendingListen=true;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);toast("Microphone অনুমতি দিলে Wake Mode চালু হবে");return;}pendingListen=false;toast("Wake Mode চালু। অ্যাপ খোলা রাখো এবং 'NEXORA' বলে কমান্ড দাও।");startListen();});}
   @JavascriptInterface public void stopWakeMode(){runOnUiThread(()->{wakeMode=false;if(speech!=null){speech.cancel();speech.destroy();speech=null;}toast("Wake Mode বন্ধ হয়েছে");});}
  }
 
@@ -112,18 +112,61 @@ public class MainActivity extends Activity {
   }catch(Exception e){toast("অ্যাপটি খোলা যায়নি");}
  }
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
- void startListen(){
-  if(!SpeechRecognizer.isRecognitionAvailable(this)){toast("Speech Recognition পাওয়া যায়নি");return;}
-  if(speech!=null)speech.destroy(); speech=SpeechRecognizer.createSpeechRecognizer(this);
-  speech.setRecognitionListener(new RecognitionListener(){
-   public void onReadyForSpeech(Bundle b){} public void onBeginningOfSpeech(){} public void onRmsChanged(float v){} public void onBufferReceived(byte[] b){} public void onEndOfSpeech(){}
-   public void onError(int e){if(wakeMode){handler.postDelayed(()->{if(wakeMode)startListen();},900);}else toast("ভয়েস শনাক্ত হয়নি; আবার চেষ্টা করো");}
-   public void onResults(Bundle b){ArrayList<String>a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a!=null&&!a.isEmpty()){String heard=a.get(0);if(wakeMode){String lower=heard.toLowerCase(Locale.ROOT);int p=lower.indexOf("nexora");if(p<0)p=lower.indexOf("নেক্সোরা");if(p>=0){String command=heard.substring(p+(lower.startsWith("nexora",p)?6:7)).trim();if(command.isEmpty())tts.speak("বলুন, কী করতে পারি?",TextToSpeech.QUEUE_FLUSH,null,"wake");else web.evaluateJavascript("window.nexoraVoiceResult("+org.json.JSONObject.quote(command)+")",null);}}else web.evaluateJavascript("window.nexoraVoiceResult("+org.json.JSONObject.quote(heard)+")",null);}if(wakeMode)handler.postDelayed(()->{if(wakeMode)startListen();},1000);}
-   public void onPartialResults(Bundle b){} public void onEvent(int e,Bundle b){}
-  });
-  Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"bn-BD");i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);speech.startListening(i);
+ void voiceStatus(String message){if(web!=null)web.post(()->web.evaluateJavascript("if(window.nexoraVoiceStatus)window.nexoraVoiceStatus("+org.json.JSONObject.quote(message)+")",null));}
+ void voiceError(String message){if(web!=null)web.post(()->web.evaluateJavascript("if(window.nexoraVoiceError)window.nexoraVoiceError("+org.json.JSONObject.quote(message)+")",null));}
+ String speechError(int code){
+  switch(code){
+   case SpeechRecognizer.ERROR_AUDIO:return "মাইক্রোফোনে সমস্যা হয়েছে। আবার চেষ্টা করো।";
+   case SpeechRecognizer.ERROR_CLIENT:return "ভয়েস সার্ভিস থেমে গেছে। মাইক্রোফোন বাটনে আবার চাপো।";
+   case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:return "Microphone অনুমতি দেওয়া নেই। Android Settings থেকে অনুমতি দাও।";
+   case SpeechRecognizer.ERROR_NETWORK:case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:return "ইন্টারনেট সংযোগ পরীক্ষা করে আবার বলো।";
+   case SpeechRecognizer.ERROR_NO_MATCH:case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:return "কথা বোঝা যায়নি। একটু স্পষ্ট করে আবার বলো।";
+   case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:return "বাংলা Speech Recognition এই ফোনে সমর্থিত নয়। Google Speech Services আপডেট করো।";
+   case SpeechRecognizer.ERROR_SERVER:return "Google Speech সার্ভার সাড়া দেয়নি। পরে আবার চেষ্টা করো।";
+   default:return "ভয়েস শনাক্ত করা যায়নি। আবার চেষ্টা করো।";
+  }
  }
- public void onRequestPermissionsResult(int r,String[]p,int[]g){super.onRequestPermissionsResult(r,p,g);if(r==MIC&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startListen();else if(r==MIC){wakeMode=false;if(web!=null)web.evaluateJavascript("if(window.nexoraWakeModeDenied)window.nexoraWakeModeDenied()",null);toast("Microphone permission প্রয়োজন");}}
- public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
- protected void onDestroy(){wakeMode=false;handler.removeCallbacksAndMessages(null);if(speech!=null)speech.destroy();if(tts!=null)tts.shutdown();if(web!=null)web.destroy();super.onDestroy();}
+ void startListen(){
+  if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){pendingListen=true;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);return;}
+  if(!SpeechRecognizer.isRecognitionAvailable(this)){voiceError("এই ফোনে Speech Recognition পাওয়া যাচ্ছে না। Google Speech Services ইনস্টল/আপডেট করো।");return;}
+  try{
+   if(speech==null){
+    speech=SpeechRecognizer.createSpeechRecognizer(this);
+    speech.setRecognitionListener(new RecognitionListener(){
+     public void onReadyForSpeech(Bundle b){voiceStatus(wakeMode?"Wake Mode শুনছে… 'NEXORA' বলো":"শুনছি… এখন বাংলায় বলো");}
+     public void onBeginningOfSpeech(){voiceStatus("কথা শুনছি…");}
+     public void onRmsChanged(float v){} public void onBufferReceived(byte[] b){}
+     public void onEndOfSpeech(){voiceStatus("কথা বিশ্লেষণ করছি…");}
+     public void onError(int e){
+      if(speech!=null){try{speech.destroy();}catch(Exception ignored){}speech=null;}
+      if(wakeMode){voiceStatus("Wake Mode আবার শুনছে…");handler.postDelayed(()->{if(wakeMode)startListen();},1200);}
+      else voiceError(speechError(e));
+     }
+     public void onResults(Bundle b){
+      ArrayList<String>a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+      if(a!=null&&!a.isEmpty()){
+       String heard=a.get(0);
+       if(wakeMode){
+        String lower=heard.toLowerCase(Locale.ROOT);int p=lower.indexOf("nexora");boolean english=p>=0;
+        if(p<0)p=heard.indexOf("নেক্সোরা");
+        if(p>=0){String command=heard.substring(p+(english?6:"নেক্সোরা".length())).trim();if(command.isEmpty()){if(tts!=null)tts.speak("বলুন, কী করতে পারি?",TextToSpeech.QUEUE_FLUSH,null,"wake");}else if(web!=null)web.evaluateJavascript("window.nexoraVoiceResult("+org.json.JSONObject.quote(command)+")",null);}
+       }else if(web!=null)web.evaluateJavascript("window.nexoraVoiceResult("+org.json.JSONObject.quote(heard)+")",null);
+      }else if(!wakeMode)voiceError("কথা বোঝা যায়নি। আবার চেষ্টা করো।");
+      if(wakeMode)handler.postDelayed(()->{if(wakeMode)startListen();},800);
+     }
+     public void onPartialResults(Bundle b){} public void onEvent(int e,Bundle b){}
+    });
+   }
+   Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+   i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"bn-BD");
+   i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,"bn-BD");
+   i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+   i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,false);
+   i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,3);
+   speech.startListening(i);
+  }catch(Exception e){if(speech!=null){try{speech.destroy();}catch(Exception ignored){}speech=null;}voiceError("ভয়েস চালু হয়নি। Google Speech Services ও Microphone permission পরীক্ষা করো।");}
+ }
+ public void onRequestPermissionsResult(int r,String[]p,int[]g){super.onRequestPermissionsResult(r,p,g);if(r==MIC){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED){if(pendingListen){pendingListen=false;startListen();}else voiceStatus("Microphone অনুমতি চালু হয়েছে। এখন মাইক্রোফোন চাপো।");}else{pendingListen=false;wakeMode=false;if(web!=null)web.evaluateJavascript("if(window.nexoraWakeModeDenied)window.nexoraWakeModeDenied()",null);voiceError("Microphone permission প্রয়োজন। Android Settings থেকে অনুমতি দাও।");}}}
+ public void onBackPressed(){if(wakeMode){wakeMode=false;handler.removeCallbacksAndMessages(null);if(speech!=null){speech.destroy();speech=null;}voiceStatus("Wake Mode বন্ধ হয়েছে");}if(web.canGoBack())web.goBack();else super.onBackPressed();}
+ protected void onDestroy(){wakeMode=false;pendingListen=false;handler.removeCallbacksAndMessages(null);if(speech!=null){speech.destroy();speech=null;}if(tts!=null)tts.shutdown();if(web!=null)web.destroy();super.onDestroy();}
 }
