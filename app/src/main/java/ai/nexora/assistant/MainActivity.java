@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void disableFloating(){runOnUiThread(()->{getSharedPreferences("nexora_setup",MODE_PRIVATE).edit().putBoolean("bubble_requested",false).apply();stopService(new Intent(MainActivity.this,FloatingBubbleService.class));});}
   @JavascriptInterface public void openAccessibilitySettings(){runOnUiThread(()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));}
   @JavascriptInterface public boolean clickOnScreen(String label){return NexoraAccessibilityService.clickText(label);}
-  @JavascriptInterface public void setVoiceChat(boolean enabled){voiceChatActive=enabled;if(!enabled&&speech!=null){try{speech.cancel();}catch(Exception ignored){}}}
+  @JavascriptInterface public void setVoiceChat(boolean enabled){runOnUiThread(()->{voiceChatActive=enabled;if(enabled){try{startService(new Intent(MainActivity.this,WakeWordService.class).setAction("PAUSE"));}catch(Exception ignored){}}else{if(speech!=null){try{speech.cancel();speech.destroy();}catch(Exception ignored){}speech=null;}SharedPreferences p=getSharedPreferences("nexora_setup",MODE_PRIVATE);if(p.getBoolean("wake_requested",false)){try{Intent i=new Intent(MainActivity.this,WakeWordService.class).setAction("RESUME");if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}catch(Exception ignored){}}}});}
  }
 
  void handlePendingCommand(){if(web==null)return;String pending=getSharedPreferences("nexora_overlay",MODE_PRIVATE).getString("pending_command","");if(!pending.isEmpty()){getSharedPreferences("nexora_overlay",MODE_PRIVATE).edit().remove("pending_command").apply();web.evaluateJavascript("if(window.nexoraVoiceResult)window.nexoraVoiceResult("+org.json.JSONObject.quote(pending)+")",null);}}
