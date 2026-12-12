@@ -75,16 +75,19 @@ public class MainActivity extends Activity {
   if(!Settings.canDrawOverlays(this)){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));return;}
   startFloating();
   try{Intent service=new Intent(this,WakeWordService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(service);else startService(service);toast("Hey Nexora চালু হয়েছে।");}catch(Exception e){toast("Wake-up চালু হয়নি। আবার চেষ্টা করো।");}
+  promptAccessibilitySetup();
  }
+ boolean isNexoraAccessibilityEnabled(){String enabled=Settings.Secure.getString(getContentResolver(),Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);return enabled!=null&&enabled.toLowerCase(Locale.ROOT).contains((getPackageName()+"/"+NexoraAccessibilityService.class.getName()).toLowerCase(Locale.ROOT));}
+ void promptAccessibilitySetup(){SharedPreferences p=getSharedPreferences("nexora_setup",MODE_PRIVATE);if(isNexoraAccessibilityEnabled()||p.getBoolean("accessibility_prompt_shown",false))return;p.edit().putBoolean("accessibility_prompt_shown",true).apply();new AlertDialog.Builder(this).setTitle("Screen Control চালু করবেন?").setMessage("স্ক্রিনের বাটনে চাপ দিতে NEXORA Accessibility অনুমতি প্রয়োজন। Android Settings-এ গিয়ে Downloaded Apps থেকে NEXORA Screen Actions চালু করুন।").setPositiveButton("Settings খুলুন",(d,w)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))).setNegativeButton("এখন নয়",null).show();}
  void startFloating(){if(Settings.canDrawOverlays(this))try{startService(new Intent(this,FloatingBubbleService.class));}catch(Exception e){toast("Floating Logo চালু হয়নি");}}
- @Override protected void onResume(){super.onResume();if(web!=null)web.postDelayed(()->handlePendingCommand(),500);SharedPreferences p=getSharedPreferences("nexora_setup",MODE_PRIVATE);if(p.getBoolean("bubble_requested",false)&&Settings.canDrawOverlays(this))startFloating();if(p.getBoolean("wake_requested",false)&&Settings.canDrawOverlays(this)&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED&&(Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)){try{Intent i=new Intent(this,WakeWordService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}catch(Exception ignored){}}}
+ @Override protected void onResume(){super.onResume();if(web!=null)web.postDelayed(()->handlePendingCommand(),500);SharedPreferences p=getSharedPreferences("nexora_setup",MODE_PRIVATE);if(p.getBoolean("bubble_requested",false)&&Settings.canDrawOverlays(this))startFloating();if(p.getBoolean("wake_requested",false)&&Settings.canDrawOverlays(this)&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED&&(Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)){try{Intent i=new Intent(this,WakeWordService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}catch(Exception ignored){}if(web!=null)web.postDelayed(()->promptAccessibilitySetup(),700);}}
  void showPermissionWelcome(){
   SharedPreferences prefs=getSharedPreferences("nexora_setup",MODE_PRIVATE);
   if(prefs.getBoolean("welcome_shown",false))return;
   new AlertDialog.Builder(this)
-   .setTitle("NEXORA AI — অনুমতি সেটআপ")
-   .setMessage("ভয়েস কমান্ডের জন্য Microphone অনুমতি প্রয়োজন।\n\nঅন্যান্য সুবিধা ব্যবহার করার সময় প্রয়োজন হলে আলাদা অনুমতি চাইবে। Accessibility, Notification Access ও Screen Capture-এর মতো বিশেষ অনুমতি সবসময় আপনার নিজস্ব সম্মতিতে চালু হবে।")
-   .setPositiveButton("মাইক্রোফোন চালু করুন",(d,w)->{prefs.edit().putBoolean("welcome_shown",true).apply();if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);})
+   .setTitle("NEXORA AI — প্রাথমিক অনুমতি")
+   .setMessage("Hey Nexora Wake-up ও ভাসমান লোগোর জন্য Microphone, Notification এবং Display over other apps অনুমতি লাগবে। Screen Control-এর জন্য Accessibility আলাদা করে আপনার সম্মতিতে চালু হবে।")
+   .setPositiveButton("অনুমতি সেটআপ শুরু",(d,w)->{prefs.edit().putBoolean("welcome_shown",true).putBoolean("wake_requested",true).putBoolean("bubble_requested",true).apply();ensureWakeSetup();})
    .setNegativeButton("এখন নয়",(d,w)->prefs.edit().putBoolean("welcome_shown",true).apply())
    .setCancelable(false).show();
  }
