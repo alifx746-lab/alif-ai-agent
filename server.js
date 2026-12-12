@@ -6,16 +6,17 @@ import { GoogleGenAI } from "@google/genai";
 const app=express();
 app.disable("x-powered-by");
 app.use(helmet({contentSecurityPolicy:false}));
-app.use(express.json({limit:"24kb"}));
-app.use("/api",rateLimit({windowMs:60000,limit:25}));
+app.use(express.json({limit:"12mb"}));
+app.use("/api",rateLimit({windowMs:60000,limit:20}));
 app.use(express.static("public"));
 
 const key=process.env.GEMINI_API_KEY;
 const model=process.env.GEMINI_MODEL||"gemini-3.8-flash";
+const imageModel=process.env.GEMINI_IMAGE_MODEL||"gemini-2.5-flash-image";
 const ai=key?new GoogleGenAI({apiKey:key}):null;
 const SYSTEM="তুমি NEXORA AI, বাংলা-প্রথম ব্যক্তিগত AI সহকারী। সহজ, সংক্ষিপ্ত, বয়স-উপযোগী বাংলায় উত্তর দাও। ফোনে কোনো কাজ করা হয়েছে বলে দাবি করবে না; ফোনের কাজ Android অ্যাপ আলাদাভাবে করবে। পাসওয়ার্ড, OTP বা API key চাইবে না। বিপজ্জনক নির্দেশনা দেবে না। বর্তমান তথ্য নিশ্চিত না হলে তা স্পষ্ট বলবে।";
 
-app.get("/api/status",(_req,res)=>res.json({ok:true,configured:Boolean(ai),app:"NEXORA AI",model,features:{chat:true,webSearch:Boolean(ai),weather:Boolean(ai)}}));
+app.get("/api/status",(_req,res)=>res.json({ok:true,configured:Boolean(ai),app:"NEXORA AI",model,features:{chat:true,webSearch:Boolean(ai),weather:Boolean(ai),health:Boolean(ai),imageGeneration:Boolean(ai),screenAnalysis:Boolean(ai)}}));
 
 function extractSources(response){
  const meta=response.candidates?.[0]?.groundingMetadata||{};
@@ -42,6 +43,43 @@ app.post("/api/chat",async(req,res)=>{
   const out=await ai.models.generateContent({model,contents,config:{systemInstruction:SYSTEM}});
   res.json({reply:out.text||"উত্তর পাওয়া যায়নি।"});
  }catch(e){console.error("Gemini chat error",e?.message);res.status(502).json({error:"AI সার্ভার এখন উত্তর দিতে পারছে না। পরে আবার চেষ্টা করো।"});}
+});
+
+app.post("/api/health",async(req,res)=>{
+ const question=typeof req.body?.question==="string"?req.body.question.trim().slice(0,2500):"";
+ if(!question)return res.status(400).json({error:"স্বাস্থ্য বিষয়ে প্রশ্ন লিখুন।"});
+ if(!ai)return res.status(503).json({error:"AI সার্ভার প্রস্তুত নয়।"});
+ try{
+  const prompt="তুমি বয়স-উপযোগী স্বাস্থ্য-তথ্য সহকারী। সাধারণ স্বাস্থ্যশিক্ষা ও নিরাপদ পরবর্তী পদক্ষেপ বলবে; রোগ নির্ণয়, ওষুধের ডোজ, প্রেসক্রিপশন বা চিকিৎসা পরিকল্পনা দেবে না। ব্যক্তিগত বা গুরুতর লক্ষণ হলে অভিভাবক/বিশ্বস্ত প্রাপ্তবয়স্ক ও যোগ্য চিকিৎসকের সঙ্গে কথা বলতে বলবে। জরুরি বিপদের ইঙ্গিত থাকলে অবিলম্বে স্থানীয় জরুরি সেবা ও কাছের প্রাপ্তবয়স্কের সাহায্য নিতে বলবে। সংক্ষিপ্ত, সহানুভূতিশীল বাংলায় উত্তর দাও। প্রশ্ন: "+question;
+  const out=await ai.models.generateContent({model,contents:prompt,config:{systemInstruction:SYSTEM}});
+  res.json({reply:out.text||"এ বিষয়ে নির্ভরযোগ্য উত্তর তৈরি হয়নি।"});
+ }catch(e){console.error("Health info error",e?.message);res.status(502).json({error:"স্বাস্থ্য-তথ্য এখন পাওয়া যাচ্ছে না।"});}
+});
+
+app.post("/api/image",async(req,res)=>{
+ const prompt=typeof req.body?.prompt==="string"?req.body.prompt.trim().slice(0,1500):"";
+ if(!prompt)return res.status(400).json({error:"ছবির বর্ণনা লিখুন।"});
+ if(!ai)return res.status(503).json({error:"AI সার্ভার প্রস্তুত নয়।"});
+ try{
+  const out=await ai.models.generateContent({model:imageModel,contents:prompt,config:{responseModalities:["TEXT","IMAGE"]}});
+  const parts=out.candidates?.[0]?.content?.parts||[];
+  const img=parts.find(p=>p.inlineData?.data);
+  const caption=parts.find(p=>p.text)?.text||"ছবি তৈরি হয়েছে।";
+  if(!img)return res.status(502).json({error:caption||"এই মডেল থেকে ছবি পাওয়া যায়নি।"});
+  res.json({caption,imageBase64:img.inlineData.data,mimeType:img.inlineData.mimeType||"image/png"});
+ }catch(e){console.error("Image generation error",e?.message);res.status(502).json({error:"ছবি তৈরি করা যায়নি। Image model access ও API quota পরীক্ষা করুন।"});}
+});
+
+app.post("/api/vision",async(req,res)=>{
+ const mimeType=String(req.body?.mimeType||"");
+ const data=typeof req.body?.imageBase64==="string"?req.body.imageBase64:"";
+ const question=typeof req.body?.question==="string"?req.body.question.trim().slice(0,1000):"এই স্ক্রিনশটে কী দেখা যাচ্ছে? বাংলায় বুঝিয়ে বলো।";
+ if(!["image/jpeg","image/png","image/webp"].includes(mimeType)||!data||data.length>10_000_000)return res.status(400).json({error:"একটি JPG, PNG বা WebP ছবি নির্বাচন করো (সর্বোচ্চ প্রায় 7 MB)।"});
+ if(!ai)return res.status(503).json({error:"AI সার্ভার প্রস্তুত নয়।"});
+ try{
+  const out=await ai.models.generateContent({model,contents:[{role:"user",parts:[{text:"ব্যবহারকারীর দেওয়া স্ক্রিনশট/ছবিটি দেখে প্রশ্নের উত্তর সহজ বাংলায় দাও। ছবিতে থাকা ব্যক্তিগত তথ্য অপ্রয়োজনে পুনরাবৃত্তি করবে না। "+question},{inlineData:{mimeType,data}}]}],config:{systemInstruction:SYSTEM}});
+  res.json({reply:out.text||"ছবিটি বিশ্লেষণ করা যায়নি।"});
+ }catch(e){console.error("Screen analysis error",e?.message);res.status(502).json({error:"ছবি বিশ্লেষণ করা যায়নি। পরে আবার চেষ্টা করো।"});}
 });
 
 app.post("/api/search",async(req,res)=>{
