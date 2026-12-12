@@ -11,13 +11,6 @@ async function runSmartBriefing(){
  if(!window.confirm("সাম্প্রতিক নোটিফিকেশনের লেখা AI সারাংশ তৈরির জন্য NEXORA সার্ভারে পাঠানো হবে। এগোবে?"))return;
  try{const r=await fetch("/api/briefing",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({notifications:items.slice(0,8)})});const d=await r.json();if(!r.ok)throw Error(d.error||"সারাংশ তৈরি হয়নি");bubble("Smart Briefing:\n"+d.reply,"assistant");if(window.Nexora)Nexora.speak(d.reply)}catch(e){bubble(e.message,"assistant error")}
 }
-async function editNexoraImage(file,prompt){
- if(!file||!prompt)return;
- if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>7*1024*1024){bubble("সর্বোচ্চ ৭ MB-এর JPG, PNG বা WebP ছবি বেছে নাও।","assistant error");return}
- const reader=new FileReader();
- reader.onload=async()=>{try{const data=String(reader.result).split(",")[1]||"";const r=await fetch("/api/image-edit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mimeType:file.type,imageBase64:data,prompt})});const d=await r.json();if(!r.ok)throw Error(d.error||"ছবি সম্পাদনা হয়নি");const wrap=document.createElement("div");wrap.className="generated-image";const p=document.createElement("p");p.textContent=d.caption||"সম্পাদিত ছবি";const img=document.createElement("img");img.alt="NEXORA AI edited image";img.src="data:"+(d.mimeType||"image/png")+";base64,"+d.imageBase64;wrap.append(p,img);chat.append(wrap);chat.scrollTop=chat.scrollHeight}catch(e){bubble(e.message,"assistant error")}};
- reader.readAsDataURL(file);
-}
 function setReminderFromText(text){
  const digits=text.replace(/[০-৯]/g,d=>"০১২৩৪৫৬৭৮৯".indexOf(d));
  const tm=digits.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm|টা|টায়)?/i);
@@ -78,14 +71,6 @@ async function analyzeScreenFile(file){
  }catch(e){bubble(e.message,"assistant error")}};
  reader.readAsDataURL(file);
 }
-async function generateNexoraImage(prompt){
- const r=await fetch("/api/image",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt})});
- const out=await r.json();if(!r.ok)throw Error(out.error||"ছবি তৈরি হয়নি");
- const wrap=document.createElement("div");wrap.className="generated-image";
- const caption=document.createElement("p");caption.textContent=out.caption||"তোমার তৈরি ছবি";
- const img=document.createElement("img");img.alt="NEXORA AI generated image";img.src="data:"+(out.mimeType||"image/png")+";base64,"+out.imageBase64;
- wrap.append(caption,img);chat.append(wrap);chat.scrollTop=chat.scrollHeight;
-}
 const $=s=>document.querySelector(s),chat=$("#chat"),history=[];
 function bubble(t,c){let d=document.createElement("div");d.className="bubble "+c;d.textContent=t;chat.append(d);chat.scrollTop=chat.scrollHeight;return d}
 function addResearchExtras(data){
@@ -124,9 +109,21 @@ function detectLiveQuery(text){
  return null;
 }
 function detectOpenApp(text){
- let s=text.toLowerCase().trim().replace(/[!?.,।]/g," ");
- const patterns=[/^(?:please\s+)?(?:open|launch|start)\s+(.+?)\s*$/i,/^(.+?)\s+(?:open|launch|start)\s*(?:করো|করুন|খোলো|খুলে দাও)?$/i,/^(?:ওপেন করো|ওপেন করুন|খোলো|খুলে দাও|চালু করো|চালু করুন)\s*(.+?)$/i,/^(.+?)\s*(?:খোলো|খুলে দাও|চালু করো|চালু করুন|ওপেন করো|ওপেন করুন)$/i];
- for(const p of patterns){const m=s.match(p);if(m&&m[1])return m[1].trim()}return null;
+ let s=text.toLowerCase().trim().replace(/[!?.,।]/g," ").replace(/\\s+/g," ");
+ s=s.replace(/^(?:দয়া করে|দয়া করে|please)\\s*/,"").replace(/\\s*(?:অ্যাপটা|অ্যাপ|app)\\s*/g," ").trim();
+ const patterns=[/^(?:please\\s+)?(?:open|launch|start)\\s+(.+?)\\s*$/i,/^(.+?)\\s+(?:open|launch|start)\\s*(?:করো|করুন|খোলো|খুলে দাও|চালু করো)?$/i,/^(?:ওপেন করো|ওপেন করুন|খোলো|খুলে দাও|চালু করো|চালু করুন|চালু কর)\\s*(.+?)$/i,/^(.+?)\\s*(?:খোলো|খুলে দাও|খুলুন|খুলে দিন|খুলো|চালু করো|চালু করুন|চালু কর|ওপেন করো|ওপেন করুন)$/i];
+ let target=s;
+ for(const p of patterns){const m=s.match(p);if(m&&m[1]){target=m[1].trim();break;}}
+ target=target.replace(/^(?:আমার|ফোনে|ফোনের)\\s+/,"").replace(/\\s*(?:টা|টি)$/,"").trim();
+ const aliases={
+  "ইউটিউব":"youtube","ইউ টিউব":"youtube","ইউটিউবটা":"youtube","youtube":"youtube",
+  "ফেসবুক":"facebook","ফেইসবুক":"facebook","facebook":"facebook",
+  "হোয়াটসঅ্যাপ":"whatsapp","হোয়াটসঅ্যাপ":"whatsapp","হোয়াটসঅ্যাপ":"whatsapp","whatsapp":"whatsapp",
+  "ইনস্টাগ্রাম":"instagram","ইন্সটাগ্রাম":"instagram","instagram":"instagram",
+  "টেলিগ্রাম":"telegram","telegram":"telegram","টিকটক":"tiktok","টিক টক":"tiktok","tiktok":"tiktok",
+  "জিমেইল":"gmail","জিমেল":"gmail","gmail":"gmail","ক্রোম":"chrome","গুগল ক্রোম":"chrome","chrome":"chrome"
+ };
+ return aliases[target]||target;
 }
 async function send(text,forced=null){
  const trimmed=text.trim();
@@ -141,8 +138,6 @@ async function send(text,forced=null){
  if(/^(?:নোটিফিকেশন পড়ো|নোটিফিকেশন পড়ো|সাম্প্রতিক নোটিফিকেশন দেখাও)$/i.test(trimmed)){bubble(text,"user");readNexoraNotifications();return}
  const wa=trimmed.match(/^(?:whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ)(?:-এ| এ)?\s*(?:মেসেজ পাঠাও|message)\s*[:：-]?\s*(.+)$/i);
  if(wa){bubble(text,"user");if(window.confirm("WhatsApp খুলে এই বার্তাটি প্রস্তুত করব? পাঠানোর আগে WhatsApp-এ নিজে প্রাপক বেছে Send চাপতে হবে।")){Nexora.sendWhatsApp(wa[1]);bubble("WhatsApp-এ বার্তাটি প্রস্তুত করা হচ্ছে। প্রাপক বেছে নিয়ে নিজে Send চাপবে।","assistant")}else bubble("বার্তা পাঠানোর কাজ বাতিল হয়েছে।","assistant");return}
- const imagePrompt=trimmed.match(/^(?:ছবি তৈরি করো|একটি ছবি তৈরি করো|generate image)\s*[:：—–-]?\s*(.+)$/i);
- if(imagePrompt){bubble(text,"user");$("#status").textContent="ছবি তৈরি হচ্ছে…";try{await generateNexoraImage(imagePrompt[1]);$("#status").textContent="ছবি তৈরি সম্পন্ন"}catch(e){bubble(e.message,"assistant error");$("#status").textContent="ছবি তৈরি হয়নি"}return}
  if(/^(?:স্বাস্থ্য সহকারী|স্বাস্থ্য বিষয়ে|health)\s*[:：—–-]?/i.test(trimmed)){bubble(text,"user");$("#status").textContent="স্বাস্থ্য-তথ্য প্রস্তুত হচ্ছে…";try{const r=await fetch("/api/health",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:trimmed.replace(/^(?:স্বাস্থ্য সহকারী|স্বাস্থ্য বিষয়ে|health)\s*[:：—–-]?/i,"")||trimmed})});const d=await r.json();if(!r.ok)throw Error(d.error||"উত্তর পাওয়া যায়নি");bubble(d.reply,"assistant");if(window.Nexora)Nexora.speak(d.reply);$("#status").textContent="প্রস্তুত"}catch(e){bubble(e.message,"assistant error")}return}
  if(/স্মার্ট হোম|smart home|লাইট অন|লাইট বন্ধ|ফ্যান অন|ফ্যান বন্ধ/i.test(trimmed)){bubble(text,"user");bubble("Smart Home নিয়ন্ত্রণের জন্য এখনো কোনো compatible hub বা device account যুক্ত করা হয়নি। সংযোগ তৈরি না হওয়া পর্যন্ত আমি ডিভাইস নিয়ন্ত্রণের দাবি করব না।","assistant");return}
  if(/wake mode বন্ধ/i.test(trimmed)&&window.Nexora){Nexora.stopWakeMode();wakeEnabled=false;return}
@@ -194,8 +189,6 @@ window.nexoraWakeModeDenied=()=>{wakeEnabled=false;if(wakeButton)wakeButton.text
 const notificationButton=$("#readNotifications");
 if(notificationButton)notificationButton.onclick=readNexoraNotifications;
 const briefingButton=$("#smartBriefing");if(briefingButton)briefingButton.onclick=runSmartBriefing;
-const editButton=$("#editImageButton"),editInput=$("#editImageInput");
-if(editButton&&editInput){editButton.onclick=()=>editInput.click();editInput.onchange=()=>{const file=editInput.files?.[0];const prompt=window.prompt("ছবিতে কী পরিবর্তন করতে চাও?");if(file&&prompt)editNexoraImage(file,prompt);editInput.value="";};}
 const screenButton=$("#screenButton"),screenInput=$("#screenInput");
 if(screenButton&&screenInput){screenButton.onclick=()=>screenInput.click();screenInput.onchange=()=>{const file=screenInput.files?.[0];analyzeScreenFile(file);screenInput.value="";};}
 
