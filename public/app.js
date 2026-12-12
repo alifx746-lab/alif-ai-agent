@@ -1,5 +1,40 @@
 
 let wakeEnabled=false;
+
+function getNotificationItems(){
+ if(!window.Nexora)return null;
+ if(!Nexora.hasNotificationAccess()){bubble("নোটিফিকেশন পড়তে Android-এর Notification Access অনুমতি লাগবে। সেটিংসে NEXORA AI চালু করো।","assistant");Nexora.openNotificationAccess();return null}
+ try{return JSON.parse(Nexora.readNotifications()||"[]")}catch(e){return []}
+}
+async function runSmartBriefing(){
+ const items=getNotificationItems();if(!items||!items.length){if(items)bubble("সারাংশ করার মতো নোটিফিকেশন নেই।","assistant");return}
+ if(!window.confirm("সাম্প্রতিক নোটিফিকেশনের লেখা AI সারাংশ তৈরির জন্য NEXORA সার্ভারে পাঠানো হবে। এগোবে?"))return;
+ try{const r=await fetch("/api/briefing",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({notifications:items.slice(0,8)})});const d=await r.json();if(!r.ok)throw Error(d.error||"সারাংশ তৈরি হয়নি");bubble("Smart Briefing:\n"+d.reply,"assistant");if(window.Nexora)Nexora.speak(d.reply)}catch(e){bubble(e.message,"assistant error")}
+}
+async function editNexoraImage(file,prompt){
+ if(!file||!prompt)return;
+ if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>7*1024*1024){bubble("সর্বোচ্চ ৭ MB-এর JPG, PNG বা WebP ছবি বেছে নাও।","assistant error");return}
+ const reader=new FileReader();
+ reader.onload=async()=>{try{const data=String(reader.result).split(",")[1]||"";const r=await fetch("/api/image-edit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mimeType:file.type,imageBase64:data,prompt})});const d=await r.json();if(!r.ok)throw Error(d.error||"ছবি সম্পাদনা হয়নি");const wrap=document.createElement("div");wrap.className="generated-image";const p=document.createElement("p");p.textContent=d.caption||"সম্পাদিত ছবি";const img=document.createElement("img");img.alt="NEXORA AI edited image";img.src="data:"+(d.mimeType||"image/png")+";base64,"+d.imageBase64;wrap.append(p,img);chat.append(wrap);chat.scrollTop=chat.scrollHeight}catch(e){bubble(e.message,"assistant error")}};
+ reader.readAsDataURL(file);
+}
+function setReminderFromText(text){
+ const digits=text.replace(/[০-৯]/g,d=>"০১২৩৪৫৬৭৮৯".indexOf(d));
+ const tm=digits.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm|টা|টায়)?/i);
+ if(!tm)return false;
+ let hour=Number(tm[1]),minute=Number(tm[2]||0);
+ if(hour<1||hour>12||minute>59)return false;
+ const lower=digits.toLowerCase();
+ if(/pm|বিকাল|সন্ধ্যা|রাত/.test(lower)&&hour<12)hour+=12;
+ if(/am/.test(lower)&&hour===12)hour=0;
+ const label=digits.replace(tm[0],"").replace(/সকাল|দুপুর|বিকাল|সন্ধ্যা|রাত|টায়|টা/g,"").replace(/^[\s:：—-]+|[\s:：—-]+$/g,"").trim()||"NEXORA Reminder";
+ if(!window.Nexora){bubble("অ্যালার্ম সেট করতে Android অ্যাপ ব্যবহার করো।","assistant");return true}
+ if(!window.confirm("Clock অ্যাপে "+String(hour).padStart(2,"0")+":"+String(minute).padStart(2,"0")+" অ্যালার্ম প্রস্তুত করব? Clock অ্যাপে গিয়ে Save করতে হবে."))return true;
+ Nexora.setAlarm(hour,minute,label);
+ const items=taskStore();items.push({title:label+" — অ্যালার্ম "+String(hour).padStart(2,"0")+":"+String(minute).padStart(2,"0"),done:false,createdAt:Date.now()});taskSave(items);
+ bubble("Clock অ্যাপে অ্যালার্ম প্রস্তুত করা হচ্ছে। সেখানে Save চাপতে হবে।","assistant");return true;
+}
+
 function taskStore(){try{return JSON.parse(localStorage.getItem("nexora_tasks")||"[]")}catch(e){return []}}
 function taskSave(items){localStorage.setItem("nexora_tasks",JSON.stringify(items))}
 function showTasks(){
@@ -80,6 +115,11 @@ function detectOpenApp(text){
 async function send(text,forced=null){
  const trimmed=text.trim();
  if(/^(?:আমার )?(?:টাস্ক|কাজ)(?:গুলো|গুলি)? (?:দেখাও|দেখতে চাই|লিস্ট দেখাও)$/i.test(trimmed)){bubble(text,"user");showTasks();return}
+
+ const completeTask=trimmed.match(/^(?:টাস্ক|কাজ)\s*(\d+)\s*(?:সম্পন্ন|শেষ|done)$/i);
+ if(completeTask){const items=taskStore(),n=Number(completeTask[1])-1;if(n>=0&&n<items.length){items[n].done=true;taskSave(items);bubble(text,"user");bubble("টাস্কটি সম্পন্ন হিসেবে চিহ্নিত হয়েছে।","assistant")}else bubble("ওই নম্বরের টাস্ক পাওয়া যায়নি।","assistant");return}
+ const reminder=trimmed.match(/^(?:রিমাইন্ডার সেট করো|মনে করিয়ে দাও|অ্যালার্ম সেট করো)\s*[:：—-]?\s*(.+)$/i);
+ if(reminder){bubble(text,"user");if(!setReminderFromText(reminder[1]))bubble("সময় বুঝতে পারিনি। উদাহরণ: মনে করিয়ে দাও রাত ৯টায় — পড়তে বসা","assistant error");return}
  const addTask=trimmed.match(/^(?:টাস্ক যোগ করো|নতুন টাস্ক|কাজ যোগ করো)\s*[:：—-]?\s*(.+)$/i);
  if(addTask){const items=taskStore();items.push({title:addTask[1].slice(0,180),done:false,createdAt:Date.now()});taskSave(items);bubble(text,"user");bubble("টাস্ক যোগ হয়েছে: "+addTask[1],"assistant");return}
  if(/^(?:নোটিফিকেশন পড়ো|নোটিফিকেশন পড়ো|সাম্প্রতিক নোটিফিকেশন দেখাও)$/i.test(trimmed)){bubble(text,"user");readNexoraNotifications();return}
@@ -135,6 +175,9 @@ if(wakeButton)wakeButton.onclick=()=>{if(!window.Nexora)return;if(!wakeEnabled){
 window.nexoraWakeModeDenied=()=>{wakeEnabled=false;if(wakeButton)wakeButton.textContent="Wake Mode চালু";};
 const notificationButton=$("#readNotifications");
 if(notificationButton)notificationButton.onclick=readNexoraNotifications;
+const briefingButton=$("#smartBriefing");if(briefingButton)briefingButton.onclick=runSmartBriefing;
+const editButton=$("#editImageButton"),editInput=$("#editImageInput");
+if(editButton&&editInput){editButton.onclick=()=>editInput.click();editInput.onchange=()=>{const file=editInput.files?.[0];const prompt=window.prompt("ছবিতে কী পরিবর্তন করতে চাও?");if(file&&prompt)editNexoraImage(file,prompt);editInput.value="";};}
 const screenButton=$("#screenButton"),screenInput=$("#screenInput");
 if(screenButton&&screenInput){screenButton.onclick=()=>screenInput.click();screenInput.onchange=()=>{const file=screenInput.files?.[0];analyzeScreenFile(file);screenInput.value="";};}
 
