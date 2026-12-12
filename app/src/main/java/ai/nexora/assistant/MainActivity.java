@@ -19,7 +19,7 @@ import android.content.SharedPreferences;
 import java.util.*;
 
 public class MainActivity extends Activity {
- WebView web; SpeechRecognizer speech; TextToSpeech tts; static final int MIC=72; boolean wakeMode=false; boolean pendingListen=false; Handler handler=new Handler();
+ WebView web; SpeechRecognizer speech; TextToSpeech tts; static final int MIC=72; boolean wakeMode=false; boolean wakeAwaitingCommand=false; boolean pendingListen=false; Handler handler=new Handler();
  public void onCreate(Bundle b){
   super.onCreate(b);
   LinearLayout root=new LinearLayout(this); root.setOrientation(1);
@@ -43,8 +43,8 @@ public class MainActivity extends Activity {
   @JavascriptInterface public String readNotifications(){return getSharedPreferences("nexora_notifications",MODE_PRIVATE).getString("items","[]");}
   @JavascriptInterface public void sendWhatsApp(String message){runOnUiThread(()->{try{Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/?text="+Uri.encode(message)));i.setPackage("com.whatsapp");startActivitySafe(i,"WhatsApp পাওয়া যায়নি");}catch(Exception e){toast("WhatsApp খোলা যায়নি");}});}
   @JavascriptInterface public void setAlarm(int hour,int minute,String label){runOnUiThread(()->{Intent i=new Intent(AlarmClock.ACTION_SET_ALARM);i.putExtra(AlarmClock.EXTRA_HOUR,hour);i.putExtra(AlarmClock.EXTRA_MINUTES,minute);i.putExtra(AlarmClock.EXTRA_MESSAGE,label);i.putExtra(AlarmClock.EXTRA_SKIP_UI,false);startActivitySafe(i,"অ্যালার্ম অ্যাপ পাওয়া যায়নি");});}
-  @JavascriptInterface public void startWakeMode(){runOnUiThread(()->{wakeMode=true;pendingListen=true;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);toast("Microphone অনুমতি দিলে Wake Mode চালু হবে");return;}pendingListen=false;toast("Wake Mode চালু। অ্যাপ খোলা রাখো এবং 'NEXORA' বলে কমান্ড দাও।");startListen();});}
-  @JavascriptInterface public void stopWakeMode(){runOnUiThread(()->{wakeMode=false;if(speech!=null){speech.cancel();speech.destroy();speech=null;}toast("Wake Mode বন্ধ হয়েছে");});}
+  @JavascriptInterface public void startWakeMode(){runOnUiThread(()->{wakeMode=true;wakeAwaitingCommand=false;pendingListen=true;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);toast("Microphone অনুমতি দিলে Wake Mode চালু হবে");return;}pendingListen=false;toast("Wake Mode চালু। অ্যাপ খোলা রাখো এবং 'NEXORA' বলে কমান্ড দাও।");startListen();});}
+  @JavascriptInterface public void stopWakeMode(){runOnUiThread(()->{wakeMode=false;wakeAwaitingCommand=false;if(speech!=null){speech.cancel();speech.destroy();speech=null;}toast("Wake Mode বন্ধ হয়েছে");});}
  }
 
  void showPermissionWelcome(){
@@ -147,9 +147,12 @@ public class MainActivity extends Activity {
       if(a!=null&&!a.isEmpty()){
        String heard=a.get(0);
        if(wakeMode){
-        String lower=heard.toLowerCase(Locale.ROOT);int p=lower.indexOf("nexora");boolean english=p>=0;
-        if(p<0)p=heard.indexOf("নেক্সোরা");
-        if(p>=0){String command=heard.substring(p+(english?6:"নেক্সোরা".length())).trim();if(command.isEmpty()){if(tts!=null)tts.speak("বলুন, কী করতে পারি?",TextToSpeech.QUEUE_FLUSH,null,"wake");}else if(web!=null)web.evaluateJavascript("window.nexoraVoiceResult("+org.json.JSONObject.quote(command)+")",null);}
+        if(wakeAwaitingCommand){wakeAwaitingCommand=false;if(web!=null)web.evaluateJavascript("window.nexoraVoiceResult("+org.json.JSONObject.quote(heard)+")",null);}
+        else{
+         String lower=heard.toLowerCase(Locale.ROOT);int p=lower.indexOf("nexora");boolean english=p>=0;
+         if(p<0)p=heard.indexOf("নেক্সোরা");
+         if(p>=0){String command=heard.substring(p+(english?6:"নেক্সোরা".length())).trim();if(command.isEmpty()){wakeAwaitingCommand=true;if(tts!=null)tts.speak("বলুন, কী করতে পারি?",TextToSpeech.QUEUE_FLUSH,null,"wake");}else if(web!=null)web.evaluateJavascript("window.nexoraVoiceResult("+org.json.JSONObject.quote(command)+")",null);}
+        }
        }else if(web!=null)web.evaluateJavascript("window.nexoraVoiceResult("+org.json.JSONObject.quote(heard)+")",null);
       }else if(!wakeMode)voiceError("কথা বোঝা যায়নি। আবার চেষ্টা করো।");
       if(wakeMode)handler.postDelayed(()->{if(wakeMode)startListen();},800);
