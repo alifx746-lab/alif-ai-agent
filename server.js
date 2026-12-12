@@ -16,7 +16,7 @@ const imageModel=process.env.GEMINI_IMAGE_MODEL||"gemini-2.5-flash-image";
 const ai=key?new GoogleGenAI({apiKey:key}):null;
 const SYSTEM="তুমি NEXORA AI, বাংলা-প্রথম ব্যক্তিগত AI সহকারী। সহজ, সংক্ষিপ্ত, বয়স-উপযোগী বাংলায় উত্তর দাও। ফোনে কোনো কাজ করা হয়েছে বলে দাবি করবে না; ফোনের কাজ Android অ্যাপ আলাদাভাবে করবে। পাসওয়ার্ড, OTP বা API key চাইবে না। বিপজ্জনক নির্দেশনা দেবে না। বর্তমান তথ্য নিশ্চিত না হলে তা স্পষ্ট বলবে।";
 
-app.get("/api/status",(_req,res)=>res.json({ok:true,configured:Boolean(ai),app:"NEXORA AI",model,features:{chat:true,webSearch:Boolean(ai),weather:Boolean(ai),health:Boolean(ai),imageGeneration:Boolean(ai),screenAnalysis:Boolean(ai)}}));
+app.get("/api/status",(_req,res)=>res.json({ok:true,configured:Boolean(ai),app:"NEXORA AI",model,imageModel,features:{chat:true,webSearch:Boolean(ai),weather:Boolean(ai),health:Boolean(ai),imageGeneration:Boolean(ai),imageEditing:Boolean(ai),screenAnalysis:Boolean(ai),tasks:"local",voice:"android-speech-recognizer"}}));
 
 function extractSources(response){
  const meta=response.candidates?.[0]?.groundingMetadata||{};
@@ -53,7 +53,7 @@ app.post("/api/health",async(req,res)=>{
   const prompt="তুমি বয়স-উপযোগী স্বাস্থ্য-তথ্য সহকারী। সাধারণ স্বাস্থ্যশিক্ষা ও নিরাপদ পরবর্তী পদক্ষেপ বলবে; রোগ নির্ণয়, ওষুধের ডোজ, প্রেসক্রিপশন বা চিকিৎসা পরিকল্পনা দেবে না। ব্যক্তিগত বা গুরুতর লক্ষণ হলে অভিভাবক/বিশ্বস্ত প্রাপ্তবয়স্ক ও যোগ্য চিকিৎসকের সঙ্গে কথা বলতে বলবে। জরুরি বিপদের ইঙ্গিত থাকলে অবিলম্বে স্থানীয় জরুরি সেবা ও কাছের প্রাপ্তবয়স্কের সাহায্য নিতে বলবে। সংক্ষিপ্ত, সহানুভূতিশীল বাংলায় উত্তর দাও। প্রশ্ন: "+question;
   const out=await ai.models.generateContent({model,contents:prompt,config:{systemInstruction:SYSTEM}});
   res.json({reply:out.text||"এ বিষয়ে নির্ভরযোগ্য উত্তর তৈরি হয়নি।"});
- }catch(e){console.error("Health info error",e?.message);res.status(502).json({error:"স্বাস্থ্য-তথ্য এখন পাওয়া যাচ্ছে না।"});}
+ }catch(e){console.error("Health info error",e?.message||e);res.status(502).json({error:"স্বাস্থ্য-তথ্য এখন পাওয়া যাচ্ছে না: "+String(e?.message||"AI error").slice(0,200)});}
 });
 
 app.post("/api/image",async(req,res)=>{
@@ -67,7 +67,7 @@ app.post("/api/image",async(req,res)=>{
   const caption=parts.find(p=>p.text)?.text||"ছবি তৈরি হয়েছে।";
   if(!img)return res.status(502).json({error:caption||"এই মডেল থেকে ছবি পাওয়া যায়নি।"});
   res.json({caption,imageBase64:img.inlineData.data,mimeType:img.inlineData.mimeType||"image/png"});
- }catch(e){console.error("Image generation error",e?.message);res.status(502).json({error:"ছবি তৈরি করা যায়নি। Image model access ও API quota পরীক্ষা করুন।"});}
+ }catch(e){console.error("Image generation error",e?.message||e);res.status(502).json({error:"ছবি তৈরি করা যায়নি: "+String(e?.message||"Image model error").slice(0,240)});}
 });
 
 app.post("/api/image-edit",async(req,res)=>{
@@ -83,7 +83,7 @@ app.post("/api/image-edit",async(req,res)=>{
   const caption=parts.find(p=>p.text)?.text||"ছবি সম্পাদনা হয়েছে।";
   if(!img)return res.status(502).json({error:caption||"সম্পাদিত ছবি পাওয়া যায়নি।"});
   res.json({caption,imageBase64:img.inlineData.data,mimeType:img.inlineData.mimeType||"image/png"});
- }catch(e){console.error("Image editing error",e?.message);res.status(502).json({error:"ছবি সম্পাদনা করা যায়নি। Image model access ও API quota পরীক্ষা করো।"});}
+ }catch(e){console.error("Image editing error",e?.message||e);res.status(502).json({error:"ছবি সম্পাদনা করা যায়নি: "+String(e?.message||"Image model error").slice(0,240)});}
 });
 
 app.post("/api/briefing",async(req,res)=>{
