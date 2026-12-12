@@ -26,6 +26,7 @@ public class FloatingBubbleService extends Service {
   v.setOnTouchListener(new View.OnTouchListener(){int sx,sy;float tx,ty;public boolean onTouch(View view,MotionEvent e){if(e.getAction()==MotionEvent.ACTION_DOWN){sx=p.x;sy=p.y;tx=e.getRawX();ty=e.getRawY();return true;}if(e.getAction()==MotionEvent.ACTION_MOVE){p.x=Math.max(0,sx+(int)(tx-e.getRawX()));p.y=Math.max(0,sy+(int)(e.getRawY()-ty));wm.updateViewLayout(v,p);return true;}if(e.getAction()==MotionEvent.ACTION_UP){if(Math.abs(e.getRawX()-tx)<12&&Math.abs(e.getRawY()-ty)<12)view.performClick();return true;}return false;}});
   bubble=v;wm.addView(v,p);
  }
- @Override @Override public int onStartCommand(Intent intent,int flags,int startId){if(intent!=null&&"SHOW".equals(intent.getAction())&&bubble!=null)bubble.setVisibility(View.VISIBLE);return START_STICKY;}\n @Override public void onDestroy(){if(wakeReceiver!=null){try{unregisterReceiver(wakeReceiver);}catch(Exception ignored){}}if(bubble!=null){try{wm.removeView(bubble);}catch(Exception ignored){}}super.onDestroy();}
+ @Override public int onStartCommand(Intent intent,int flags,int startId){if(intent!=null&&"SHOW".equals(intent.getAction())&&bubble!=null)bubble.setVisibility(View.VISIBLE);return START_STICKY;}
+ @Override public void onDestroy(){if(wakeReceiver!=null){try{unregisterReceiver(wakeReceiver);}catch(Exception ignored){}}if(bubble!=null){try{wm.removeView(bubble);}catch(Exception ignored){}}super.onDestroy();}
  @Override public IBinder onBind(Intent i){return null;}
 }
