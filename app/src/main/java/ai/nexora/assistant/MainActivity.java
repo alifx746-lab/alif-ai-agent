@@ -19,7 +19,7 @@ import android.content.SharedPreferences;
 import java.util.*;
 
 public class MainActivity extends Activity {
- WebView web; SpeechRecognizer speech; TextToSpeech tts; ValueCallback<Uri[]> filePathCallback; static final int MIC=72; static final int FILE_CHOOSER=73; boolean wakeMode=false; boolean wakeAwaitingCommand=false; boolean pendingListen=false; Handler handler=new Handler();
+ WebView web; SpeechRecognizer speech; TextToSpeech tts; ValueCallback<Uri[]> filePathCallback; static final int MIC=72; static final int FILE_CHOOSER=73; boolean wakeMode=false; boolean wakeAwaitingCommand=false; boolean pendingListen=false; boolean voiceChatActive=false; Handler handler=new Handler();
  public void onCreate(Bundle b){
   super.onCreate(b);
   LinearLayout root=new LinearLayout(this); root.setOrientation(1);
@@ -58,10 +58,24 @@ public class MainActivity extends Activity {
   @JavascriptInterface public String readNotifications(){return getSharedPreferences("nexora_notifications",MODE_PRIVATE).getString("items","[]");}
   @JavascriptInterface public void sendWhatsApp(String message){runOnUiThread(()->{try{Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/?text="+Uri.encode(message)));i.setPackage("com.whatsapp");startActivitySafe(i,"WhatsApp পাওয়া যায়নি");}catch(Exception e){toast("WhatsApp খোলা যায়নি");}});}
   @JavascriptInterface public void setAlarm(int hour,int minute,String label){runOnUiThread(()->{Intent i=new Intent(AlarmClock.ACTION_SET_ALARM);i.putExtra(AlarmClock.EXTRA_HOUR,hour);i.putExtra(AlarmClock.EXTRA_MINUTES,minute);i.putExtra(AlarmClock.EXTRA_MESSAGE,label);i.putExtra(AlarmClock.EXTRA_SKIP_UI,false);startActivitySafe(i,"অ্যালার্ম অ্যাপ পাওয়া যায়নি");});}
-  @JavascriptInterface public void startWakeMode(){runOnUiThread(()->{wakeMode=true;wakeAwaitingCommand=false;pendingListen=true;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);toast("Microphone অনুমতি দিলে Wake Mode চালু হবে");return;}pendingListen=false;toast("Wake Mode চালু। অ্যাপ খোলা রাখো এবং 'NEXORA' বলে কমান্ড দাও।");startListen();});}
-  @JavascriptInterface public void stopWakeMode(){runOnUiThread(()->{wakeMode=false;wakeAwaitingCommand=false;if(speech!=null){speech.cancel();speech.destroy();speech=null;}toast("Wake Mode বন্ধ হয়েছে");});}
+  @JavascriptInterface public void startWakeMode(){runOnUiThread(()->{getSharedPreferences("nexora_setup",MODE_PRIVATE).edit().putBoolean("wake_requested",true).putBoolean("bubble_requested",true).apply();ensureWakeSetup();});}
+  @JavascriptInterface public void stopWakeMode(){runOnUiThread(()->{getSharedPreferences("nexora_setup",MODE_PRIVATE).edit().putBoolean("wake_requested",false).apply();stopService(new Intent(MainActivity.this,WakeWordService.class));toast("Hey Nexora বন্ধ হয়েছে");});}
+  @JavascriptInterface public void enableFloating(){runOnUiThread(()->{getSharedPreferences("nexora_setup",MODE_PRIVATE).edit().putBoolean("bubble_requested",true).apply();if(Settings.canDrawOverlays(MainActivity.this))startFloating();else startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));});}
+  @JavascriptInterface public void disableFloating(){runOnUiThread(()->{getSharedPreferences("nexora_setup",MODE_PRIVATE).edit().putBoolean("bubble_requested",false).apply();stopService(new Intent(MainActivity.this,FloatingBubbleService.class));});}
+  @JavascriptInterface public void openAccessibilitySettings(){runOnUiThread(()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));}
+  @JavascriptInterface public boolean clickOnScreen(String label){return NexoraAccessibilityService.clickText(label);}
+  @JavascriptInterface public void setVoiceChat(boolean enabled){voiceChatActive=enabled;if(!enabled&&speech!=null){try{speech.cancel();}catch(Exception ignored){}}}
  }
 
+ void ensureWakeSetup(){
+  if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);return;}
+  if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},74);return;}
+  if(!Settings.canDrawOverlays(this)){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));return;}
+  startFloating();
+  try{Intent service=new Intent(this,WakeWordService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(service);else startService(service);toast("Hey Nexora চালু হয়েছে।");}catch(Exception e){toast("Wake-up চালু হয়নি। আবার চেষ্টা করো।");}
+ }
+ void startFloating(){if(Settings.canDrawOverlays(this))try{startService(new Intent(this,FloatingBubbleService.class));}catch(Exception e){toast("Floating Logo চালু হয়নি");}}
+ @Override protected void onResume(){super.onResume();SharedPreferences p=getSharedPreferences("nexora_setup",MODE_PRIVATE);if(p.getBoolean("bubble_requested",false)&&Settings.canDrawOverlays(this))startFloating();if(p.getBoolean("wake_requested",false)&&Settings.canDrawOverlays(this)&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED&&(Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)){try{Intent i=new Intent(this,WakeWordService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}catch(Exception ignored){}}}
  void showPermissionWelcome(){
   SharedPreferences prefs=getSharedPreferences("nexora_setup",MODE_PRIVATE);
   if(prefs.getBoolean("welcome_shown",false))return;
@@ -198,7 +212,7 @@ public class MainActivity extends Activity {
    speech.startListening(i);
   }catch(Exception e){if(speech!=null){try{speech.destroy();}catch(Exception ignored){}speech=null;}voiceError("ভয়েস চালু হয়নি। Google Speech Services ও Microphone permission পরীক্ষা করো।");}
  }
- public void onRequestPermissionsResult(int r,String[]p,int[]g){super.onRequestPermissionsResult(r,p,g);if(r==MIC){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED){if(pendingListen){pendingListen=false;startListen();}else voiceStatus("Microphone অনুমতি চালু হয়েছে। এখন মাইক্রোফোন চাপো।");}else{pendingListen=false;wakeMode=false;if(web!=null)web.evaluateJavascript("if(window.nexoraWakeModeDenied)window.nexoraWakeModeDenied()",null);voiceError("Microphone permission প্রয়োজন। Android Settings থেকে অনুমতি দাও।");}}}
+ public void onRequestPermissionsResult(int r,String[]p,int[]g){super.onRequestPermissionsResult(r,p,g);if(r==74){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)ensureWakeSetup();else toast("Notification অনুমতি ছাড়া Wake-up চালু নাও হতে পারে।");}if(r==MIC){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED){if(pendingListen){pendingListen=false;startListen();}else voiceStatus("Microphone অনুমতি চালু হয়েছে। এখন মাইক্রোফোন চাপো।");}else{pendingListen=false;wakeMode=false;if(web!=null)web.evaluateJavascript("if(window.nexoraWakeModeDenied)window.nexoraWakeModeDenied()",null);voiceError("Microphone permission প্রয়োজন। Android Settings থেকে অনুমতি দাও।");}}}
  protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==FILE_CHOOSER){if(filePathCallback==null)return;Uri[] results=WebChromeClient.FileChooserParams.parseResult(resultCode,data);filePathCallback.onReceiveValue(results);filePathCallback=null;}}
  public void onBackPressed(){if(wakeMode){wakeMode=false;handler.removeCallbacksAndMessages(null);if(speech!=null){speech.destroy();speech=null;}voiceStatus("Wake Mode বন্ধ হয়েছে");}if(web.canGoBack())web.goBack();else super.onBackPressed();}
  protected void onDestroy(){wakeMode=false;pendingListen=false;handler.removeCallbacksAndMessages(null);if(speech!=null){speech.destroy();speech=null;}if(tts!=null)tts.shutdown();if(web!=null)web.destroy();super.onDestroy();}
