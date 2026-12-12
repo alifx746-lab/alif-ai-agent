@@ -39,8 +39,24 @@ function taskStore(){try{return JSON.parse(localStorage.getItem("nexora_tasks")|
 function taskSave(items){localStorage.setItem("nexora_tasks",JSON.stringify(items))}
 function showTasks(){
  const items=taskStore();
- if(!items.length){bubble("এখনো কোনো টাস্ক যোগ করা হয়নি। নতুন টাস্ক যোগ করতে লিখো: টাস্ক যোগ করো — বই পড়া","assistant");return}
- bubble("তোমার টাস্ক:\n"+items.map((x,i)=>(x.done?"✓ ":"○ ")+(i+1)+". "+x.title).join("\n"),"assistant");
+ const old=$("#taskPanel");if(old)old.remove();
+ const panel=document.createElement("section");panel.id="taskPanel";panel.className="task-panel";
+ const head=document.createElement("div");head.className="task-head";
+ const title=document.createElement("strong");title.textContent="আমার টাস্ক";
+ const add=document.createElement("button");add.type="button";add.textContent="+ নতুন টাস্ক";
+ add.onclick=()=>{const value=window.prompt("নতুন টাস্কের নাম লিখো");if(value&&value.trim()){const all=taskStore();all.push({id:Date.now(),title:value.trim().slice(0,180),done:false,createdAt:Date.now()});taskSave(all);showTasks();}};
+ head.append(title,add);panel.append(head);
+ if(!items.length){const empty=document.createElement("p");empty.className="task-empty";empty.textContent="এখনো কোনো টাস্ক নেই। নতুন টাস্ক যোগ করো।";panel.append(empty);}
+ items.forEach((item,index)=>{
+  const row=document.createElement("div");row.className="task-row"+(item.done?" is-done":"");
+  const done=document.createElement("button");done.type="button";done.className="task-done";done.textContent=item.done?"✓":"○";done.title="সম্পন্ন/অসম্পন্ন";
+  done.onclick=()=>{const all=taskStore();if(all[index]){all[index].done=!all[index].done;taskSave(all);showTasks();}};
+  const name=document.createElement("span");name.textContent=item.title;name.className="task-name";
+  const del=document.createElement("button");del.type="button";del.className="task-delete";del.textContent="মুছুন";
+  del.onclick=()=>{const all=taskStore();all.splice(index,1);taskSave(all);showTasks();};
+  row.append(done,name,del);panel.append(row);
+ });
+ chat.append(panel);chat.scrollTop=chat.scrollHeight;
 }
 function readNexoraNotifications(){
  if(!window.Nexora)return;
@@ -114,20 +130,20 @@ function detectOpenApp(text){
 }
 async function send(text,forced=null){
  const trimmed=text.trim();
- if(/^(?:আমার )?(?:টাস্ক|কাজ)(?:গুলো|গুলি)? (?:দেখাও|দেখতে চাই|লিস্ট দেখাও)$/i.test(trimmed)){bubble(text,"user");showTasks();return}
+ if(/^(?:(?:আমার )?(?:টাস্ক|কাজ)(?:গুলো|গুলি)?|টাস্ক লিস্ট)\s*(?:দেখাও|দেখতে চাই|লিস্ট দেখাও|খোলো)?$/i.test(trimmed)){bubble(text,"user");showTasks();return}
 
  const completeTask=trimmed.match(/^(?:টাস্ক|কাজ)\s*(\d+)\s*(?:সম্পন্ন|শেষ|done)$/i);
  if(completeTask){const items=taskStore(),n=Number(completeTask[1])-1;if(n>=0&&n<items.length){items[n].done=true;taskSave(items);bubble(text,"user");bubble("টাস্কটি সম্পন্ন হিসেবে চিহ্নিত হয়েছে।","assistant")}else bubble("ওই নম্বরের টাস্ক পাওয়া যায়নি।","assistant");return}
  const reminder=trimmed.match(/^(?:রিমাইন্ডার সেট করো|মনে করিয়ে দাও|অ্যালার্ম সেট করো)\s*[:：—-]?\s*(.+)$/i);
  if(reminder){bubble(text,"user");if(!setReminderFromText(reminder[1]))bubble("সময় বুঝতে পারিনি। উদাহরণ: মনে করিয়ে দাও রাত ৯টায় — পড়তে বসা","assistant error");return}
- const addTask=trimmed.match(/^(?:টাস্ক যোগ করো|নতুন টাস্ক|কাজ যোগ করো)\s*[:：—-]?\s*(.+)$/i);
- if(addTask){const items=taskStore();items.push({title:addTask[1].slice(0,180),done:false,createdAt:Date.now()});taskSave(items);bubble(text,"user");bubble("টাস্ক যোগ হয়েছে: "+addTask[1],"assistant");return}
+ const addTask=trimmed.match(/^(?:টাস্ক যোগ করো|টাস্ক যোগ|নতুন টাস্ক|কাজ যোগ করো|নতুন কাজ যোগ করো)\s*[:：—–-]?\s*(.+)$/i);
+ if(addTask){const items=taskStore();items.push({id:Date.now(),title:addTask[1].slice(0,180),done:false,createdAt:Date.now()});taskSave(items);bubble(text,"user");bubble("টাস্ক যোগ হয়েছে: "+addTask[1],"assistant");return}
  if(/^(?:নোটিফিকেশন পড়ো|নোটিফিকেশন পড়ো|সাম্প্রতিক নোটিফিকেশন দেখাও)$/i.test(trimmed)){bubble(text,"user");readNexoraNotifications();return}
  const wa=trimmed.match(/^(?:whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ)(?:-এ| এ)?\s*(?:মেসেজ পাঠাও|message)\s*[:：-]?\s*(.+)$/i);
  if(wa){bubble(text,"user");if(window.confirm("WhatsApp খুলে এই বার্তাটি প্রস্তুত করব? পাঠানোর আগে WhatsApp-এ নিজে প্রাপক বেছে Send চাপতে হবে।")){Nexora.sendWhatsApp(wa[1]);bubble("WhatsApp-এ বার্তাটি প্রস্তুত করা হচ্ছে। প্রাপক বেছে নিয়ে নিজে Send চাপবে।","assistant")}else bubble("বার্তা পাঠানোর কাজ বাতিল হয়েছে।","assistant");return}
- const imagePrompt=trimmed.match(/^(?:ছবি তৈরি করো|একটি ছবি তৈরি করো|generate image)\s*[:：-]?\s*(.+)$/i);
+ const imagePrompt=trimmed.match(/^(?:ছবি তৈরি করো|একটি ছবি তৈরি করো|generate image)\s*[:：—–-]?\s*(.+)$/i);
  if(imagePrompt){bubble(text,"user");$("#status").textContent="ছবি তৈরি হচ্ছে…";try{await generateNexoraImage(imagePrompt[1]);$("#status").textContent="ছবি তৈরি সম্পন্ন"}catch(e){bubble(e.message,"assistant error");$("#status").textContent="ছবি তৈরি হয়নি"}return}
- if(/^(?:স্বাস্থ্য সহকারী|স্বাস্থ্য বিষয়ে|health)\s*[:：-]?/i.test(trimmed)){bubble(text,"user");$("#status").textContent="স্বাস্থ্য-তথ্য প্রস্তুত হচ্ছে…";try{const r=await fetch("/api/health",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:trimmed.replace(/^(?:স্বাস্থ্য সহকারী|স্বাস্থ্য বিষয়ে|health)\s*[:：-]?/i,"")||trimmed})});const d=await r.json();if(!r.ok)throw Error(d.error||"উত্তর পাওয়া যায়নি");bubble(d.reply,"assistant");if(window.Nexora)Nexora.speak(d.reply);$("#status").textContent="প্রস্তুত"}catch(e){bubble(e.message,"assistant error")}return}
+ if(/^(?:স্বাস্থ্য সহকারী|স্বাস্থ্য বিষয়ে|health)\s*[:：—–-]?/i.test(trimmed)){bubble(text,"user");$("#status").textContent="স্বাস্থ্য-তথ্য প্রস্তুত হচ্ছে…";try{const r=await fetch("/api/health",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:trimmed.replace(/^(?:স্বাস্থ্য সহকারী|স্বাস্থ্য বিষয়ে|health)\s*[:：—–-]?/i,"")||trimmed})});const d=await r.json();if(!r.ok)throw Error(d.error||"উত্তর পাওয়া যায়নি");bubble(d.reply,"assistant");if(window.Nexora)Nexora.speak(d.reply);$("#status").textContent="প্রস্তুত"}catch(e){bubble(e.message,"assistant error")}return}
  if(/স্মার্ট হোম|smart home|লাইট অন|লাইট বন্ধ|ফ্যান অন|ফ্যান বন্ধ/i.test(trimmed)){bubble(text,"user");bubble("Smart Home নিয়ন্ত্রণের জন্য এখনো কোনো compatible hub বা device account যুক্ত করা হয়নি। সংযোগ তৈরি না হওয়া পর্যন্ত আমি ডিভাইস নিয়ন্ত্রণের দাবি করব না।","assistant");return}
  if(/wake mode বন্ধ/i.test(trimmed)&&window.Nexora){Nexora.stopWakeMode();wakeEnabled=false;return}
  const action=detectDeviceAction(text);
@@ -147,8 +163,10 @@ async function send(text,forced=null){
  }catch(e){bubble(e.message,"assistant error");$("#status").textContent="অনুরোধ সম্পন্ন হয়নি"}
 }
 $("#form").addEventListener("submit",e=>{e.preventDefault();let t=$("#msg").value.trim();if(t){$("#msg").value="";send(t)}});
-$("#mic").onclick=()=>{if(window.Nexora)Nexora.listen();else $("#status").textContent="ভয়েসের জন্য Android অ্যাপ ব্যবহার করো"};
-window.nexoraVoiceResult=t=>{$("#msg").value=t;$("#form").requestSubmit()};
+$("#mic").onclick=()=>{if(window.Nexora){$("#status").textContent="শুনছি… এখন বাংলায় বলো";Nexora.listen()}else $("#status").textContent="ভয়েসের জন্য Android অ্যাপ ব্যবহার করো"};
+window.nexoraVoiceResult=t=>{$("#status").textContent="শোনা হয়েছে: "+t;$("#msg").value=t;$("#form").requestSubmit()};
+window.nexoraVoiceStatus=t=>{$("#status").textContent=t||"ভয়েস প্রস্তুত"};
+window.nexoraVoiceError=t=>{$("#status").textContent=t||"ভয়েস কাজ করেনি। আবার চেষ্টা করো";};
 document.querySelectorAll("[data-app]").forEach(b=>b.onclick=()=>window.Nexora?Nexora.openApp(b.dataset.app):($("#status").textContent="Android অ্যাপে এই সুবিধা পাওয়া যাবে"));
 async function checkBackendStatus(){
  const state=$("#state");
