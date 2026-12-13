@@ -119,7 +119,12 @@ async function refreshTokens(tokens) {
   return next;
 }
 
-export async function refreshYouTubeAccessToken() {\n  const tokens = await loadTokens();\n  return (await refreshTokens(tokens)).access_token;\n}\n\nexport async function getYouTubeAccessToken() {
+export async function refreshYouTubeAccessToken() {
+  const tokens = await loadTokens();
+  return (await refreshTokens(tokens)).access_token;
+}
+
+export async function getYouTubeAccessToken() {
   let tokens = await loadTokens();
   if (!tokens?.refresh_token) throw new Error("YouTube is not connected.");
   if (!tokens.access_token || tokens.expires_at < Date.now() + 60_000) tokens = await refreshTokens(tokens);
