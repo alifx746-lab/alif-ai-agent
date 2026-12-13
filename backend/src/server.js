@@ -45,7 +45,8 @@ app.get("/health", (_req, res) => res.json({ ok: true, service: "NEXORA AI Backe
 
 // NEXORA-owned connector registry.
 app.get("/api/connectors", (_req, res) => res.json({ connectors: listConnectors() }));
-app.get("/api/connectors/:id", (req, res) => {
+app.get("/api/connectors/:id", async (req, res) => {
+  if (req.params.id === "youtube") return res.json(await getYouTubeConnectionStatus());
   const status = getConnectorStatus(req.params.id);
   if (!status) return res.status(404).json({ error: "Unknown connector." });
   return res.json(status);
@@ -96,8 +97,8 @@ app.post("/api/connectors/youtube/disconnect", requireConnectorAccess, async (_r
 });
 
 // Minimal JSON-RPC endpoint for MCP tool discovery and connector status tools.
-app.post("/mcp", (req, res) => {
-  const result = handleMcpRequest(req.body);
+app.post("/mcp", requireConnectorAccess, async (req, res) => {
+  const result = await handleMcpRequest(req.body);
   if (result === null) return res.status(202).end();
   return res.json(result);
 });
