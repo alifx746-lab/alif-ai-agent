@@ -2,6 +2,8 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import { routeChat } from "./services/ai-router.js";
+import { handleMcpRequest } from "./connectors/mcp.js";
+import { listConnectors, getConnectorStatus } from "./connectors/registry.js";
 
 dotenv.config();
 const app = express();
@@ -26,7 +28,22 @@ app.use("/api/", (req, res, next) => {
   next();
 });
 
-app.get("/health", (_req, res) => res.json({ ok: true, service: "NEXORA AI Backend" }));
+app.get("/health", (_req, res) => res.json({ ok: true, service: "NEXORA AI Backend", connectorHub: "available" }));
+
+// NEXORA-owned connector registry. Entries remain disconnected until real authorization exists.
+app.get("/api/connectors", (_req, res) => res.json({ connectors: listConnectors() }));
+app.get("/api/connectors/:id", (req, res) => {
+  const status = getConnectorStatus(req.params.id);
+  if (!status) return res.status(404).json({ error: "Unknown connector." });
+  return res.json(status);
+});
+
+// Minimal JSON-RPC MCP endpoint for tool discovery and connector status tools.
+app.post("/mcp", (req, res) => {
+  const result = handleMcpRequest(req.body);
+  if (result === null) return res.status(202).end();
+  return res.json(result);
+});
 app.post("/api/chat", async (req, res) => {
   try {
     const { message, provider = "auto" } = req.body ?? {};
