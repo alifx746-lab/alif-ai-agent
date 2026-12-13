@@ -1,6 +1,8 @@
 package com.nexora.ai
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -25,6 +27,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
 
 private val AppBg = Color(0xFF080D18)
 private val Panel = Color(0xFF111A2A)
@@ -34,6 +42,7 @@ private val TextMuted = Color(0xFF91A0BA)
 private val Accent = Color(0xFF8B9CFF)
 private val Cyan = Color(0xFF55D6D0)
 private val Border = Color(0xFF25334B)
+private const val BACKEND_STATUS_URL = "https://alif-ai-agent-i8zm.onrender.com/api/status"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -387,6 +396,12 @@ private fun DailyTaskEditor(initialShorts: Int, initialLong: Int, onDismiss: () 
 
 @Composable
 private fun ConnectorCenter(onSelect: (String) -> Unit) {
+    var backendStatus by remember { mutableStateOf("Not tested") }
+    var backendDetail by remember { mutableStateOf("Backend-এর সঙ্গে সংযোগ পরীক্ষা করো।") }
+    var isChecking by remember { mutableStateOf(false) }
+    val httpClient = remember { OkHttpClient() }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+
     val apps = listOf(
         ConnectorItem("YouTube", Icons.Default.PlayCircle, Color(0xFFFF7777)),
         ConnectorItem("ChatGPT", Icons.Default.AutoAwesome, Color(0xFF6ED6B5)),
@@ -395,6 +410,58 @@ private fun ConnectorCenter(onSelect: (String) -> Unit) {
         ConnectorItem("ElevenLabs", Icons.Default.Mic, Color(0xFFC5A1FF))
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Surface(
+            color = Panel,
+            shape = RoundedCornerShape(17.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, Border, RoundedCornerShape(17.dp))
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Backend Connection", color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(backendStatus, color = if (backendStatus == "Connected") Cyan else if (backendStatus == "Checking...") Accent else TextMuted, fontSize = 11.sp)
+                    }
+                    Button(
+                        onClick = {
+                            isChecking = true
+                            backendStatus = "Checking..."
+                            backendDetail = "Backend থেকে Response অপেক্ষা করা হচ্ছে..."
+                            val request = Request.Builder().url(BACKEND_STATUS_URL).get().build()
+                            httpClient.newCall(request).enqueue(object : Callback {
+                                override fun onFailure(call: Call, e: IOException) {
+                                    mainHandler.post {
+                                        isChecking = false
+                                        backendStatus = "Disconnected"
+                                        backendDetail = "Request ব্যর্থ: ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করো।"
+                                    }
+                                }
+
+                                override fun onResponse(call: Call, response: Response) {
+                                    val code = response.code
+                                    val body = response.use { it.body?.string().orEmpty() }
+                                    val connected = response.isSuccessful && body.contains("\\"ok\\":true")
+                                    mainHandler.post {
+                                        isChecking = false
+                                        backendStatus = if (connected) "Connected" else "Disconnected"
+                                        backendDetail = if (connected) {
+                                            "Backend সচল • HTTP $code"
+                                        } else {
+                                            "Backend Response পাওয়া গেছে, কিন্তু প্রত্যাশিত Status নয় • HTTP $code"
+                                        }
+                                    }
+                                }
+                            })
+                        },
+                        enabled = !isChecking,
+                        colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF07111E)),
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp)
+                    ) {
+                        Text(if (isChecking) "Checking..." else "Test", fontSize = 11.sp)
+                    }
+                }
+                Text(backendDetail, color = TextMuted, fontSize = 10.sp, lineHeight = 15.sp)
+            }
+        }
         apps.forEach { app ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Panel).border(1.dp, Border, RoundedCornerShape(17.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(app.tint.copy(alpha = .13f)), contentAlignment = Alignment.Center) {
