@@ -4,9 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -14,12 +16,23 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+private val AppBg = Color(0xFF080D18)
+private val Panel = Color(0xFF111A2A)
+private val Panel2 = Color(0xFF17243A)
+private val TextMain = Color(0xFFF2F5FF)
+private val TextMuted = Color(0xFF91A0BA)
+private val Accent = Color(0xFF8B9CFF)
+private val Cyan = Color(0xFF55D6D0)
+private val Border = Color(0xFF25334B)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,73 +43,277 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun NexoraApp() {
-    var prompt by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("আপনার AI সহকারী প্রস্তুত") }
-    var messages by remember { mutableStateOf(listOf("NEXORA: স্বাগতম! Hybrid AI সংযোগ কনফিগার হলে আমি উত্তর দিতে পারব।")) }
-    MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFF7C9CFF), background = Color(0xFF080D18),
-        surface = Color(0xFF121B2B), onSurface = Color(0xFFEAF0FF)
-    )) {
-        Surface(Modifier.fillMaxSize(), color = Color(0xFF080D18)) {
-            Column(Modifier.fillMaxSize().padding(20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF8CA8FF), modifier = Modifier.size(32.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text("NEXORA AI", fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                        Text("HYBRID PERSONAL AGENT", color = Color(0xFF91A3C5), fontSize = 10.sp)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    AssistChip(onClick = { status = "Backend সংযোগ এখনো কনফিগার করা হয়নি" }, label = { Text("OFFLINE") })
-                }
-                Spacer(Modifier.height(26.dp))
-                Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF182B50), Color(0xFF111827))), RoundedCornerShape(24.dp)).padding(22.dp)) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Hub, null, tint = Color(0xFF8CA8FF), modifier = Modifier.size(54.dp))
-                        Spacer(Modifier.height(10.dp))
-                        Text("Your unified AI brain", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                        Text(status, color = Color(0xFFB4C2DC), fontSize = 12.sp)
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedInfo by remember { mutableStateOf<String?>(null) }
+
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Accent, secondary = Cyan, background = AppBg,
+            surface = Panel, onBackground = TextMain, onSurface = TextMain
+        )
+    ) {
+        Surface(Modifier.fillMaxSize(), color = AppBg) {
+            Scaffold(
+                containerColor = AppBg,
+                bottomBar = {
+                    NavigationBar(containerColor = Color(0xFF0D1523), tonalElevation = 0.dp) {
+                        NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Icon(Icons.Default.Dashboard, null) }, label = { Text("Home") }, colors = navColors())
+                        NavigationBarItem(selectedTab == 1, { selectedTab = 1; selectedInfo = "Agent workspace" }, icon = { Icon(Icons.Default.Hub, null) }, label = { Text("Agents") }, colors = navColors())
+                        NavigationBarItem(selectedTab == 2, { selectedTab = 2; selectedInfo = "Connected apps" }, icon = { Icon(Icons.Default.Link, null) }, label = { Text("Connectors") }, colors = navColors())
+                        NavigationBarItem(selectedTab == 3, { selectedTab = 3; selectedInfo = "Settings" }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Settings") }, colors = navColors())
                     }
                 }
-                Spacer(Modifier.height(18.dp))
-                Text("QUICK TOOLS", color = Color(0xFF91A3C5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickTool("Voice", Icons.Default.Mic, Modifier.weight(1f)) { status = "Voice module: implementation pending" }
-                    QuickTool("Vision", Icons.Default.Visibility, Modifier.weight(1f)) { status = "Vision module: implementation pending" }
-                    QuickTool("Memory", Icons.Default.Psychology, Modifier.weight(1f)) { status = "Memory module: implementation pending" }
-                }
-                Spacer(Modifier.height(18.dp))
-                Text("CONVERSATION", color = Color(0xFF91A3C5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp)) {
-                    items(messages) { msg ->
-                        Text(msg, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).background(Color(0xFF121B2B), RoundedCornerShape(12.dp)).padding(12.dp), color = Color(0xFFEAF0FF))
+            ) { padding ->
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 26.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    item { DashboardTopBar { selectedInfo = "NEXORA AI profile" } }
+                    item { WelcomeHero { selectedInfo = "AI Control Center" } }
+                    item { OverviewSection() }
+                    item { SectionHeading("Your AI workspace", "দুটি Agent, একটি স্মার্ট কন্ট্রোল সেন্টার", "সব দেখুন") { selectedTab = 1; selectedInfo = "Agent workspace" } }
+                    item {
+                        AgentCard("Shorts Agent", "Short-form video production", "আইডিয়া থেকে তৈরি ভিডিও—একটি নির্দিষ্ট workflow-তে।", Icons.Default.Bolt, Color(0xFFFFB86B), listOf("Idea", "Create", "Upload")) { selectedInfo = "Shorts Agent" }
                     }
-                }
-                OutlinedTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("বাংলায় নির্দেশ লিখুন…") }, maxLines = 3)
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = {
-                    if (prompt.isNotBlank()) {
-                        messages = messages + "আপনি: $prompt" + "NEXORA: Backend সংযোগ যুক্ত হওয়ার পর আমি এই অনুরোধ প্রক্রিয়া করব।"
-                        prompt = ""
+                    item {
+                        AgentCard("Long Video Agent", "Long-form video production", "Research, script, visuals, voiceover ও editing একসাথে সমন্বয়।", Icons.Default.Movie, Color(0xFF8D9CFF), listOf("Research", "Voice", "Editing")) { selectedInfo = "Long Video Agent" }
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Send, null); Spacer(Modifier.width(8.dp)); Text("Send") }
+                    item { SectionHeading("Connected apps", "তোমার workflow-এর সার্ভিসগুলো", "Manage") { selectedTab = 2; selectedInfo = "Connected apps" } }
+                    item { ConnectorGrid { selectedInfo = "$it Connector" } }
+                    item { SectionHeading("Daily production", "আজকের কনটেন্ট প্ল্যান", "পরিকল্পনা") { selectedInfo = "Daily production plan" } }
+                    item { ProductionCard { selectedInfo = "Daily production plan" } }
+                    item { FooterNote() }
+                }
             }
+        }
+        selectedInfo?.let { info ->
+            AlertDialog(
+                onDismissRequest = { selectedInfo = null },
+                containerColor = Panel2,
+                titleContentColor = TextMain,
+                textContentColor = TextMuted,
+                title = { Text(info, fontWeight = FontWeight.Bold) },
+                text = {
+                    Text("এই অংশের বিস্তারিত কাজ ও ফিচার তোমার অনুমতি নিয়ে পরের ধাপে তৈরি করা হবে। এই Dashboard-এ এখনো কোনো Connector সংযুক্ত বা ভিডিও আপলোড চালু করা হয়নি।")
+                },
+                confirmButton = { TextButton(onClick = { selectedInfo = null }) { Text("ঠিক আছে") } }
+            )
         }
     }
 }
 
 @Composable
-private fun QuickTool(
-    label: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    OutlinedButton(onClick = onClick, modifier = modifier, contentPadding = PaddingValues(8.dp)) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, null)
-            Text(label, fontSize = 11.sp)
+private fun navColors() = NavigationBarItemDefaults.colors(
+    selectedIconColor = Accent, selectedTextColor = TextMain,
+    indicatorColor = Color(0xFF202D49), unselectedIconColor = TextMuted,
+    unselectedTextColor = TextMuted
+)
+
+@Composable
+private fun DashboardTopBar(onProfile: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF788CFF), Color(0xFF43CFC7)))), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF07111E), modifier = Modifier.size(25.dp))
         }
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f)) {
+            Text("NEXORA", color = TextMain, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+            Text("AI STUDIO  •  CREATOR OS", color = TextMuted, fontSize = 9.sp, letterSpacing = 1.1.sp)
+        }
+        Box(Modifier.size(42.dp).clip(CircleShape).background(Panel).border(1.dp, Border, CircleShape).clickable { onProfile() }, contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.Person, "Profile", tint = TextMain)
+        }
+    }
+}
+
+@Composable
+private fun WelcomeHero(onOpen: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF1B3155), Color(0xFF17213A), Color(0xFF172B38))))
+            .border(1.dp, Color(0xFF344B70), RoundedCornerShape(26.dp))
+            .clickable { onOpen() }.padding(20.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(color = Color(0x332ED4C7), shape = RoundedCornerShape(30.dp)) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(Cyan))
+                    Spacer(Modifier.width(7.dp))
+                    Text("CREATOR CONTROL CENTER", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFFB8C6FF))
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("Create more.\nManage smarter.", color = TextMain, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(8.dp))
+        Text("তোমার YouTube workflow-এর জন্য এক জায়গায় দুইটি AI Agent।", color = Color(0xFFB8C6DA), fontSize = 12.sp, lineHeight = 19.sp)
+        Spacer(Modifier.height(18.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Explore workspace", color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(7.dp))
+            Icon(Icons.Default.ArrowForward, null, tint = Cyan, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun OverviewSection() {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        MetricCard("ACTIVE AGENTS", "02", "Shorts + Long", Icons.Default.Hub, Accent, Modifier.weight(1f))
+        MetricCard("CONNECTED APPS", "00/05", "Setup pending", Icons.Default.Link, Cyan, Modifier.weight(1f))
+        MetricCard("TODAY'S VIDEOS", "00", "Not started", Icons.Default.PlayCircle, Color(0xFFFFB86B), Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun MetricCard(label: String, value: String, hint: String, icon: ImageVector, tint: Color, modifier: Modifier = Modifier) {
+    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Panel).border(1.dp, Border, RoundedCornerShape(18.dp)).padding(12.dp)) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.height(13.dp))
+        Text(value, color = TextMain, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .4.sp, maxLines = 1)
+        Spacer(Modifier.height(4.dp))
+        Text(hint, color = TextMuted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun SectionHeading(title: String, subtitle: String, action: String, onAction: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(3.dp))
+            Text(subtitle, color = TextMuted, fontSize = 11.sp)
+        }
+        TextButton(onClick = onAction, contentPadding = PaddingValues(horizontal = 4.dp)) {
+            Text(action, color = Accent, fontSize = 11.sp)
+            Icon(Icons.Default.ChevronRight, null, tint = Accent, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun AgentCard(title: String, subtitle: String, description: String, icon: ImageVector, accent: Color, tags: List<String>, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel)
+            .border(1.dp, Border, RoundedCornerShape(22.dp)).clickable { onClick() }.padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(accent.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = accent, modifier = Modifier.size(24.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(subtitle, color = TextMuted, fontSize = 10.sp)
+            }
+            Surface(color = Color(0xFF293247), shape = RoundedCornerShape(20.dp)) {
+                Text("SETUP", color = Color(0xFFFFC477), fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+            }
+        }
+        Spacer(Modifier.height(13.dp))
+        Text(description, color = Color(0xFFB2BED2), fontSize = 11.sp, lineHeight = 17.sp)
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            tags.forEach { tag ->
+                Surface(color = Color(0xFF1C2940), shape = RoundedCornerShape(8.dp)) {
+                    Text(tag, color = Color(0xFFB7C6E5), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Icon(Icons.Default.ArrowForward, "Open " + title, tint = accent, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun ConnectorGrid(onSelect: (String) -> Unit) {
+    val apps = listOf(
+        ConnectorItem("YouTube", Icons.Default.PlayCircle, Color(0xFFFF7777)),
+        ConnectorItem("ChatGPT", Icons.Default.AutoAwesome, Color(0xFF6ED6B5)),
+        ConnectorItem("Gemini", Icons.Default.Brightness5, Color(0xFF91A8FF)),
+        ConnectorItem("CapCut", Icons.Default.Movie, Color(0xFFE2E8F5)),
+        ConnectorItem("ElevenLabs", Icons.Default.Mic, Color(0xFFC5A1FF))
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        apps.chunked(2).forEach { rowItems ->
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                rowItems.forEach { app -> ConnectorCard(app, Modifier.weight(1f)) { onSelect(app.name) } }
+                if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+private data class ConnectorItem(val name: String, val icon: ImageVector, val tint: Color)
+
+@Composable
+private fun ConnectorCard(item: ConnectorItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.clip(RoundedCornerShape(15.dp)).background(Panel).border(1.dp, Border, RoundedCornerShape(15.dp))
+            .clickable { onClick() }.padding(11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(item.tint.copy(alpha = .13f)), contentAlignment = Alignment.Center) {
+            Icon(item.icon, null, tint = item.tint, modifier = Modifier.size(19.dp))
+        }
+        Spacer(Modifier.width(9.dp))
+        Column(Modifier.weight(1f)) {
+            Text(item.name, color = TextMain, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text("Not connected", color = TextMuted, fontSize = 8.sp)
+        }
+        Icon(Icons.Default.Add, "Connect " + item.name, tint = TextMuted, modifier = Modifier.size(15.dp))
+    }
+}
+
+@Composable
+private fun ProductionCard(onEdit: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Panel).border(1.dp, Border, RoundedCornerShape(20.dp)).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Today's target", color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Daily count এখনো সেট করা হয়নি", color = TextMuted, fontSize = 10.sp)
+            }
+            TextButton(onClick = onEdit) {
+                Icon(Icons.Default.Tune, null, tint = Accent, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Set target", color = Accent, fontSize = 10.sp)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TargetPill("Shorts", "—", Modifier.weight(1f), Color(0xFFFFB86B))
+            TargetPill("Long videos", "—", Modifier.weight(1f), Accent)
+        }
+        Spacer(Modifier.height(13.dp))
+        HorizontalDivider(color = Border)
+        Spacer(Modifier.height(11.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Info, null, tint = TextMuted, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(7.dp))
+            Text("কাজের সংখ্যা নির্ধারণ করলে এখানে অগ্রগতি দেখা যাবে।", color = TextMuted, fontSize = 9.sp)
+        }
+    }
+}
+
+@Composable
+private fun TargetPill(label: String, count: String, modifier: Modifier, tint: Color) {
+    Row(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF19263B)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(tint))
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = TextMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+        Text(count, color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun FooterNote() {
+    Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.Shield, null, tint = Color(0xFF5E718F), modifier = Modifier.size(13.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("NEXORA AI  •  YOU STAY IN CONTROL", color = Color(0xFF71819C), fontSize = 8.sp, letterSpacing = .8.sp)
     }
 }
