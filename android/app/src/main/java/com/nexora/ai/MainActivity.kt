@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 
 private val AppBg = Color(0xFF080D18)
 private val Panel = Color(0xFF111A2A)
@@ -45,6 +46,11 @@ class MainActivity : ComponentActivity() {
 fun NexoraApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     var selectedInfo by remember { mutableStateOf<String?>(null) }
+    var showDailyEditor by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("nexora_daily_tasks", android.content.Context.MODE_PRIVATE) }
+    var shortsTarget by remember { mutableIntStateOf(prefs.getInt("shorts_target", 0)) }
+    var longTarget by remember { mutableIntStateOf(prefs.getInt("long_target", 0)) }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -69,22 +75,33 @@ fun NexoraApp() {
                     contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 26.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
-                    item { DashboardTopBar { selectedInfo = "NEXORA AI profile" } }
-                    item { WelcomeHero { selectedInfo = "AI Control Center" } }
-                    item { OverviewSection() }
-                    item { SectionHeading("Your AI workspace", "দুটি Agent, একটি স্মার্ট কন্ট্রোল সেন্টার", "সব দেখুন") { selectedTab = 1; selectedInfo = "Agent workspace" } }
-                    item {
-                        AgentCard("Shorts Agent", "Short-form video production", "আইডিয়া থেকে তৈরি ভিডিও—একটি নির্দিষ্ট workflow-তে।", Icons.Default.Bolt, Color(0xFFFFB86B), listOf("Idea", "Create", "Upload")) { selectedInfo = "Shorts Agent" }
+                    if (selectedTab == 2) {
+                        item { DashboardTopBar { selectedInfo = "NEXORA AI profile" } }
+                        item { SectionHeading("Connector Center", "সার্ভিস সংযোগের অবস্থা ও সেটআপ", "Home") { selectedTab = 0 } }
+                        item { ConnectorCenter { selectedInfo = "$" + "it Connector" } }
+                        item { FooterNote() }
+                    } else {
+                        item { DashboardTopBar { selectedInfo = "NEXORA AI profile" } }
+                        item { WelcomeHero { selectedInfo = "AI Control Center" } }
+                        item { OverviewSection() }
+                        item { SectionHeading("Your AI workspace", "দুটি Agent, একটি স্মার্ট কন্ট্রোল সেন্টার", "সব দেখুন") { selectedTab = 1 } }
+                        item { AgentCard("Shorts Agent", "Short-form video production", "আইডিয়া থেকে তৈরি ভিডিও—একটি নির্দিষ্ট workflow-তে।", Icons.Default.Bolt, Color(0xFFFFB86B), listOf("Idea", "Create", "Upload")) { selectedInfo = "Shorts Agent" } }
+                        item { AgentCard("Long Video Agent", "Long-form video production", "Research, script, visuals, voiceover ও editing একসাথে সমন্বয়।", Icons.Default.Movie, Color(0xFF8D9CFF), listOf("Research", "Voice", "Editing")) { selectedInfo = "Long Video Agent" } }
+                        item { SectionHeading("Connected apps", "তোমার workflow-এর সার্ভিসগুলো", "Manage") { selectedTab = 2 } }
+                        item { ConnectorGrid { selectedInfo = "$" + "it Connector" } }
+                        item { SectionHeading("Daily Task Control", "প্রতিদিনের Shorts ও Long Video লক্ষ্য", "Edit") { showDailyEditor = true } }
+                        item { DailyTaskCard(shortsTarget, longTarget) { showDailyEditor = true } }
+                        item { FooterNote() }
                     }
-                    item {
-                        AgentCard("Long Video Agent", "Long-form video production", "Research, script, visuals, voiceover ও editing একসাথে সমন্বয়।", Icons.Default.Movie, Color(0xFF8D9CFF), listOf("Research", "Voice", "Editing")) { selectedInfo = "Long Video Agent" }
-                    }
-                    item { SectionHeading("Connected apps", "তোমার workflow-এর সার্ভিসগুলো", "Manage") { selectedTab = 2; selectedInfo = "Connected apps" } }
-                    item { ConnectorGrid { selectedInfo = "$it Connector" } }
-                    item { SectionHeading("Daily production", "আজকের কনটেন্ট প্ল্যান", "পরিকল্পনা") { selectedInfo = "Daily production plan" } }
-                    item { ProductionCard { selectedInfo = "Daily production plan" } }
-                    item { FooterNote() }
                 }
+            }
+        }
+        if (showDailyEditor) {
+            DailyTaskEditor(shortsTarget, longTarget, { showDailyEditor = false }) { shorts, longs ->
+                shortsTarget = shorts
+                longTarget = longs
+                prefs.edit().putInt("shorts_target", shorts).putInt("long_target", longs).apply()
+                showDailyEditor = false
             }
         }
         selectedInfo?.let { info ->
@@ -315,5 +332,84 @@ private fun FooterNote() {
         Icon(Icons.Default.Shield, null, tint = Color(0xFF5E718F), modifier = Modifier.size(13.dp))
         Spacer(Modifier.width(6.dp))
         Text("NEXORA AI  •  YOU STAY IN CONTROL", color = Color(0xFF71819C), fontSize = 8.sp, letterSpacing = .8.sp)
+    }
+}
+
+
+@Composable
+private fun DailyTaskCard(shorts: Int, longs: Int, onEdit: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Panel).border(1.dp, Border, RoundedCornerShape(20.dp)).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Daily production targets", color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(if (shorts == 0 && longs == 0) "এখনো লক্ষ্য নির্ধারণ করা হয়নি" else "লক্ষ্য এই ডিভাইসে সংরক্ষিত", color = TextMuted, fontSize = 10.sp)
+            }
+            TextButton(onClick = onEdit) { Icon(Icons.Default.Edit, null, tint = Accent, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text("Edit", color = Accent) }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TargetPill("Shorts / day", if (shorts == 0) "—" else shorts.toString(), Modifier.weight(1f), Color(0xFFFFB86B))
+            TargetPill("Long / day", if (longs == 0) "—" else longs.toString(), Modifier.weight(1f), Accent)
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("এগুলো দৈনিক লক্ষ্য; স্বয়ংক্রিয় ভিডিও তৈরি বা আপলোড এখনো চালু নয়।", color = TextMuted, fontSize = 9.sp)
+    }
+}
+
+@Composable
+private fun DailyTaskEditor(initialShorts: Int, initialLong: Int, onDismiss: () -> Unit, onSave: (Int, Int) -> Unit) {
+    var shortsText by remember { mutableStateOf(if (initialShorts == 0) "" else initialShorts.toString()) }
+    var longText by remember { mutableStateOf(if (initialLong == 0) "" else initialLong.toString()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel2,
+        titleContentColor = TextMain,
+        textContentColor = TextMuted,
+        title = { Text("Set daily targets", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("প্রতিদিন কতটি ভিডিওর লক্ষ্য রাখবে তা লিখো। ০ দিলে সেই ধরনের লক্ষ্য বন্ধ থাকবে।", fontSize = 12.sp)
+                OutlinedTextField(value = shortsText, onValueChange = { shortsText = it.filter(Char::isDigit); error = null }, label = { Text("Shorts per day") }, singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                OutlinedTextField(value = longText, onValueChange = { longText = it.filter(Char::isDigit); error = null }, label = { Text("Long videos per day") }, singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                error?.let { Text(it, color = Color(0xFFFF8A8A), fontSize = 11.sp) }
+            }
+        },
+        confirmButton = { TextButton(onClick = {
+            val shorts = shortsText.toIntOrNull()
+            val longs = longText.toIntOrNull()
+            if (shorts == null || longs == null || shorts > 100 || longs > 30) error = "সঠিক সংখ্যা দাও (Shorts সর্বোচ্চ ১০০, Long সর্বোচ্চ ৩০)।"
+            else onSave(shorts, longs)
+        }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun ConnectorCenter(onSelect: (String) -> Unit) {
+    val apps = listOf(
+        ConnectorItem("YouTube", Icons.Default.PlayCircle, Color(0xFFFF7777)),
+        ConnectorItem("ChatGPT", Icons.Default.AutoAwesome, Color(0xFF6ED6B5)),
+        ConnectorItem("Gemini", Icons.Default.Brightness5, Color(0xFF91A8FF)),
+        ConnectorItem("CapCut", Icons.Default.Movie, Color(0xFFE2E8F5)),
+        ConnectorItem("ElevenLabs", Icons.Default.Mic, Color(0xFFC5A1FF))
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        apps.forEach { app ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Panel).border(1.dp, Border, RoundedCornerShape(17.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(app.tint.copy(alpha = .13f)), contentAlignment = Alignment.Center) {
+                    Icon(app.icon, null, tint = app.tint, modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(app.name, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Not connected • Setup required", color = TextMuted, fontSize = 10.sp)
+                }
+                TextButton(onClick = { onSelect(app.name) }) { Text("Connect", color = Accent, fontSize = 11.sp) }
+            }
+        }
+        Surface(color = Color(0xFF19263B), shape = RoundedCornerShape(14.dp)) {
+            Text("নোট: এখানে এখন সংযোগের তালিকা ও অবস্থা দেখানো হচ্ছে। বাস্তব OAuth/API সংযোগ আলাদা করে যোগ ও পরীক্ষা করতে হবে; কোনো সার্ভিসকে connected দেখানো হচ্ছে না।", color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp, modifier = Modifier.padding(13.dp))
+        }
     }
 }
