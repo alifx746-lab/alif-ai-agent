@@ -4,7 +4,7 @@ async function youtubeGet(url) {
   let token = await getYouTubeAccessToken();
   let response = await fetch(url, { headers: { authorization: "Bearer " + token } });
   if (response.status === 401) {
-    token = await getYouTubeAccessToken();
+    token = await refreshYouTubeAccessToken();
     response = await fetch(url, { headers: { authorization: "Bearer " + token } });
   }
   const data = await response.json();
