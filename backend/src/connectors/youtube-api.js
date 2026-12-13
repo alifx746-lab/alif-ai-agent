@@ -1,4 +1,4 @@
-import { getYouTubeAccessToken } from "./youtube-oauth.js";
+import { getYouTubeAccessToken, refreshYouTubeAccessToken } from "./youtube-oauth.js";
 
 async function youtubeGet(url) {
   let token = await getYouTubeAccessToken();
