@@ -10,20 +10,21 @@ test("connector registry exposes the five requested services without false conne
   assert.equal(getConnectorStatus("youtube").connected, false);
 });
 
-test("MCP initialize advertises the NEXORA Connector Hub", () => {
-  const result = handleMcpRequest({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
+test("MCP initialize advertises the NEXORA Connector Hub", async () => {
+  const result = await handleMcpRequest({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
   assert.equal(result.result.serverInfo.name, "nexora-connector-hub");
 });
 
-test("MCP tools/list and tools/call work", () => {
-  const tools = handleMcpRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" });
-  assert.equal(tools.result.tools.length, 2);
-  const call = handleMcpRequest({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "nexora_connectors_list", arguments: {} } });
+test("MCP tools/list and tools/call work", async () => {
+  const tools = await handleMcpRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" });
+  assert.equal(tools.result.tools.length, 3);
+  assert.ok(tools.result.tools.some((tool) => tool.name === "nexora_youtube_channel_get"));
+  const call = await handleMcpRequest({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "nexora_connectors_list", arguments: {} } });
   assert.equal(call.result.isError, false);
   assert.match(call.result.content[0].text, /youtube/);
 });
 
-test("unknown tools are rejected", () => {
-  const result = handleMcpRequest({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "not_real", arguments: {} } });
+test("unknown tools are rejected", async () => {
+  const result = await handleMcpRequest({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "not_real", arguments: {} } });
   assert.equal(result.error.code, -32602);
 });
