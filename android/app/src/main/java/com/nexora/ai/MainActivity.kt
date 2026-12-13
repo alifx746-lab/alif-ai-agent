@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,9 +62,9 @@ fun NexoraApp() {
                 Text("QUICK TOOLS", color = Color(0xFF91A3C5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickTool("Voice", Icons.Default.Mic) { status = "Voice module: implementation pending" }
-                    QuickTool("Vision", Icons.Default.Visibility) { status = "Vision module: implementation pending" }
-                    QuickTool("Memory", Icons.Default.Psychology) { status = "Memory module: implementation pending" }
+                    QuickTool("Voice", Icons.Default.Mic, Modifier.weight(1f)) { status = "Voice module: implementation pending" }
+                    QuickTool("Vision", Icons.Default.Visibility, Modifier.weight(1f)) { status = "Vision module: implementation pending" }
+                    QuickTool("Memory", Icons.Default.Psychology, Modifier.weight(1f)) { status = "Memory module: implementation pending" }
                 }
                 Spacer(Modifier.height(18.dp))
                 Text("CONVERSATION", color = Color(0xFF91A3C5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -86,8 +87,13 @@ fun NexoraApp() {
 }
 
 @Composable
-private fun QuickTool(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.weight(1f), contentPadding = PaddingValues(8.dp)) {
+private fun QuickTool(
+    label: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    OutlinedButton(onClick = onClick, modifier = modifier, contentPadding = PaddingValues(8.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, null)
             Text(label, fontSize = 11.sp)
