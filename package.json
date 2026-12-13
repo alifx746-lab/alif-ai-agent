@@ -1,0 +1,15 @@
+{
+  "name": "nexora-ai",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "backend"
+  ],
+  "scripts": {
+    "start": "npm run start --workspace=nexora-ai-backend",
+    "test": "npm run test --workspace=nexora-ai-backend"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
