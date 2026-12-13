@@ -78,7 +78,7 @@ fun NexoraApp() {
                     if (selectedTab == 2) {
                         item { DashboardTopBar { selectedInfo = "NEXORA AI profile" } }
                         item { SectionHeading("Connector Center", "সার্ভিস সংযোগের অবস্থা ও সেটআপ", "Home") { selectedTab = 0 } }
-                        item { ConnectorCenter { selectedInfo = "$" + "it Connector" } }
+                        item { ConnectorCenter { name -> selectedInfo = name + " Connector" } }
                         item { FooterNote() }
                     } else {
                         item { DashboardTopBar { selectedInfo = "NEXORA AI profile" } }
@@ -88,7 +88,7 @@ fun NexoraApp() {
                         item { AgentCard("Shorts Agent", "Short-form video production", "আইডিয়া থেকে তৈরি ভিডিও—একটি নির্দিষ্ট workflow-তে।", Icons.Default.Bolt, Color(0xFFFFB86B), listOf("Idea", "Create", "Upload")) { selectedInfo = "Shorts Agent" } }
                         item { AgentCard("Long Video Agent", "Long-form video production", "Research, script, visuals, voiceover ও editing একসাথে সমন্বয়।", Icons.Default.Movie, Color(0xFF8D9CFF), listOf("Research", "Voice", "Editing")) { selectedInfo = "Long Video Agent" } }
                         item { SectionHeading("Connected apps", "তোমার workflow-এর সার্ভিসগুলো", "Manage") { selectedTab = 2 } }
-                        item { ConnectorGrid { selectedInfo = "$" + "it Connector" } }
+                        item { ConnectorGrid { name -> selectedInfo = name + " Connector" } }
                         item { SectionHeading("Daily Task Control", "প্রতিদিনের Shorts ও Long Video লক্ষ্য", "Edit") { showDailyEditor = true } }
                         item { DailyTaskCard(shortsTarget, longTarget) { showDailyEditor = true } }
                         item { FooterNote() }
