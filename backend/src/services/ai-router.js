@@ -1,52 +1,52 @@
-const providers = [
-  { id: "gemini", env: "GEMINI_API_KEY", url: (key) => `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}` },
-  { id: "openai", env: "OPENAI_API_KEY", url: () => "https://api.openai.com/v1/responses" },
-  { id: "claude", env: "ANTHROPIC_API_KEY", url: () => "https://api.anthropic.com/v1/messages" }
-];
+const PROVIDERS = {
+  gemini: { key: "GEMINI_API_KEY", model: "GEMINI_MODEL", defaultModel: "gemini-2.5-flash" },
+  groq: { key: "GROQ_API_KEY", model: "GROQ_MODEL", defaultModel: "llama-3.3-70b-versatile" },
+  openrouter: { key: "OPENROUTER_API_KEY", model: "OPENROUTER_MODEL", defaultModel: "meta-llama/llama-3.3-70b-instruct:free" },
+};
 
-async function askGemini(message, key) {
-  const response = await fetch(providers[0].url(key), {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contents: [{ parts: [{ text: message }] }] })
-  });
-  if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`);
-  const data = await response.json();
-  return data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "No text response";
+function extractText(data, provider) {
+  if (provider === "gemini") return data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim() || "";
+  return data.choices?.[0]?.message?.content?.trim() || "";
 }
 
-async function askOpenAI(message, key) {
-  const response = await fetch(providers[1].url(), {
-    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model: "gpt-4.1-mini", input: message })
-  });
-  if (!response.ok) throw new Error(`OpenAI HTTP ${response.status}`);
+async function requestProvider(provider, message, apiKey) {
+  const cfg = PROVIDERS[provider];
+  const model = process.env[cfg.model] || cfg.defaultModel;
+  let url, headers = { "Content-Type": "application/json" }, body;
+  if (provider === "gemini") {
+    url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(apiKey);
+    body = { contents: [{ role: "user", parts: [{ text: message }] }] };
+  } else {
+    url = provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
+    headers.Authorization = "Bearer " + apiKey;
+    if (provider === "openrouter") {
+      headers["X-Title"] = "NEXORA AI";
+      if (process.env.OPENROUTER_SITE_URL) headers["HTTP-Referer"] = process.env.OPENROUTER_SITE_URL;
+    }
+    body = { model, messages: [{ role: "user", content: message }], temperature: 0.7 };
+  }
+  const response = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
+  if (!response.ok) throw new Error(provider + " returned HTTP " + response.status);
   const data = await response.json();
-  return data.output?.flatMap(x => x.content || []).map(x => x.text || "").join("") || "No text response";
-}
-
-async function askClaude(message, key) {
-  const response = await fetch(providers[2].url(), {
-    method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: "claude-3-5-haiku-latest", max_tokens: 1024, messages: [{ role: "user", content: message }] })
-  });
-  if (!response.ok) throw new Error(`Claude HTTP ${response.status}`);
-  const data = await response.json();
-  return data.content?.map(x => x.text || "").join("") || "No text response";
+  const text = extractText(data, provider);
+  if (!text) throw new Error(provider + " returned an empty response");
+  return { provider, model, text };
 }
 
 export async function routeChat(message, preferred = "auto") {
-  const available = providers.filter(p => process.env[p.env]);
-  const order = preferred === "auto" ? ["gemini", "openai", "claude"] : [preferred, "gemini", "openai", "claude"];
+  const configured = Object.keys(PROVIDERS).filter(id => process.env[PROVIDERS[id].key]);
+  const requested = preferred === "auto" ? [] : [preferred];
+  const order = [...new Set([...requested, "gemini", "groq", "openrouter"])].filter(id => Object.hasOwn(PROVIDERS, id));
   const errors = [];
-  for (const id of [...new Set(order)]) {
-    const provider = available.find(p => p.id === id);
-    if (!provider) continue;
+  for (const id of order) {
+    const key = process.env[PROVIDERS[id].key];
+    if (!key) continue;
     try {
-      const text = id === "gemini" ? await askGemini(message, process.env.GEMINI_API_KEY)
-        : id === "openai" ? await askOpenAI(message, process.env.OPENAI_API_KEY)
-        : await askClaude(message, process.env.ANTHROPIC_API_KEY);
-      return { ok: true, provider: id, text };
-    } catch (error) { errors.push({ provider: id, error: error.message }); }
+      return { ok: true, ...(await requestProvider(id, message, key)) };
+    } catch (error) {
+      errors.push(id + ": " + error.message);
+    }
   }
-  throw new Error(available.length ? JSON.stringify(errors) : "No AI provider API key configured");
+  if (!configured.length) throw new Error("No AI provider API key configured. Add Gemini, Groq, or OpenRouter key to backend environment.");
+  throw new Error("All configured AI providers failed: " + errors.join("; "));
 }
