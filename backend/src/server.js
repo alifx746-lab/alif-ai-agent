@@ -20,7 +20,7 @@ app.use(express.json({ limit: "32kb" }));
 function requireConnectorAccess(req, res, next) {
   const expected = process.env.NEXORA_CONNECTOR_ACCESS_TOKEN;
   if (!expected) return res.status(503).json({ error: "Connector access is not configured. Set NEXORA_CONNECTOR_ACCESS_TOKEN on the backend." });
-  const supplied = req.get("authorization")?.replace(/^Bearer\\s+/i, "");
+  const supplied = req.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!supplied || supplied !== expected) return res.status(401).json({ error: "Connector authorization required." });
   next();
 }
@@ -136,7 +136,7 @@ app.post("/api/chat", async (req, res) => {
       return res.status(503).json({ error: "OpenAI requests are disabled until connector access is secured." });
     }
     if (provider === "openai") {
-      const supplied = req.get("authorization")?.replace(/^Bearer\\s+/i, "");
+      const supplied = req.get("authorization")?.replace(/^Bearer\s+/i, "");
       if (!supplied || supplied !== process.env.NEXORA_CONNECTOR_ACCESS_TOKEN) {
         return res.status(401).json({ error: "Connector authorization required." });
       }
