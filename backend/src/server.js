@@ -56,6 +56,16 @@ app.get("/api/connectors/:id", async (req, res) => {
 });
 
 // Verify OpenAI credentials without returning the key or generating billable output.
+// Read-only verification: checks the models-list endpoint without generating billable output.
+app.get("/api/connectors/openai/verify", async (_req, res) => {
+  try {
+    return res.json(await verifyOpenAIConnection());
+  } catch (error) {
+    const status = error.code === "OPENAI_NOT_CONFIGURED" ? 503 : 502;
+    return res.status(status).json({ error: error.message });
+  }
+});
+
 app.post("/api/connectors/openai/verify", requireConnectorAccess, async (_req, res) => {
   try {
     return res.json(await verifyOpenAIConnection());
