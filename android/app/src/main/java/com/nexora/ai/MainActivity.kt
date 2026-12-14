@@ -43,6 +43,7 @@ private val Accent = Color(0xFF8B9CFF)
 private val Cyan = Color(0xFF55D6D0)
 private val Border = Color(0xFF25334B)
 private const val BACKEND_STATUS_URL = "https://alif-ai-agent-i8zm.onrender.com/api/status"
+private const val OPENAI_VERIFY_URL = "https://alif-ai-agent-i8zm.onrender.com/api/connectors/openai/verify"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -400,8 +401,48 @@ private fun ConnectorCenter(onSelect: (String) -> Unit) {
     var backendStatus by remember { mutableStateOf("Not tested") }
     var backendDetail by remember { mutableStateOf("Backend-এর সঙ্গে সংযোগ পরীক্ষা করো।") }
     var isChecking by remember { mutableStateOf(false) }
+    var chatGptStatus by remember { mutableStateOf("Not verified") }
+    var chatGptDetail by remember { mutableStateOf("OpenAI account configuration has not been checked yet.") }
+    var isVerifyingChatGpt by remember { mutableStateOf(false) }
     val httpClient = remember { OkHttpClient() }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+
+    fun verifyChatGPT() {
+        if (isVerifyingChatGpt) return
+        isVerifyingChatGpt = true
+        chatGptStatus = "Checking..."
+        chatGptDetail = "OpenAI credentials are being verified securely by the backend."
+        val request = Request.Builder().url(OPENAI_VERIFY_URL).get().build()
+        httpClient.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                mainHandler.post {
+                    isVerifyingChatGpt = false
+                    chatGptStatus = "Verification failed"
+                    chatGptDetail = "Network request failed. Check your internet connection and try again."
+                }
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                val code = response.code
+                val body = response.use { it.body?.string().orEmpty() }
+                val connected = response.isSuccessful && body.contains("\\"connected\\":true")
+                mainHandler.post {
+                    isVerifyingChatGpt = false
+                    chatGptStatus = when {
+                        connected -> "Connected"
+                        code == 503 -> "Not configured"
+                        code == 502 -> "Verification failed"
+                        else -> "Not connected"
+                    }
+                    chatGptDetail = when {
+                        connected -> "OpenAI API credentials verified successfully. No API key is stored in the app."
+                        code == 503 -> "Add OPENAI_API_KEY to the Render backend environment, then verify again."
+                        else -> "OpenAI verification returned HTTP $code. Check the backend configuration."
+                    }
+                }
+            }
+        })
+    }
 
     val apps = listOf(
         ConnectorItem("ChatGPT", Icons.Default.AutoAwesome, Color(0xFF6ED6B5)),
@@ -472,9 +513,29 @@ private fun ConnectorCenter(onSelect: (String) -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(app.name, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Text(if (app.name == "CapCut") "Official integration unavailable" else "Not connected • Setup required", color = TextMuted, fontSize = 10.sp)
+                    Text(
+                        when (app.name) {
+                            "CapCut" -> "Official integration unavailable"
+                            "ChatGPT" -> chatGptStatus
+                            else -> "Not connected • Setup required"
+                        },
+                        color = if (app.name == "ChatGPT" && chatGptStatus == "Connected") Cyan else TextMuted,
+                        fontSize = 10.sp
+                    )
+                    if (app.name == "ChatGPT") {
+                        Text(chatGptDetail, color = TextMuted, fontSize = 8.sp, lineHeight = 12.sp)
+                    }
                 }
-                TextButton(onClick = { onSelect(app.name) }) { Text("Connect", color = Accent, fontSize = 11.sp) }
+                TextButton(
+                    onClick = { if (app.name == "ChatGPT") verifyChatGPT() else onSelect(app.name) },
+                    enabled = app.name != "ChatGPT" || !isVerifyingChatGpt
+                ) {
+                    Text(
+                        if (app.name == "ChatGPT" && isVerifyingChatGpt) "Checking..." else if (app.name == "ChatGPT") "Verify" else "Connect",
+                        color = Accent,
+                        fontSize = 11.sp
+                    )
+                }
             }
         }
         Surface(color = Color(0xFF19263B), shape = RoundedCornerShape(14.dp)) {
