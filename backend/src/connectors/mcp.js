@@ -12,7 +12,7 @@ const TOOLS = [
   {
     name: "nexora_connector_status",
     description: "Read the connection state and available capabilities for one registered connector.",
-    inputSchema: { type: "object", properties: { connector_id: { type: "string", enum: ["youtube", "openai", "gemini", "capcut", "elevenlabs"] } }, required: ["connector_id"], additionalProperties: false }
+    inputSchema: { type: "object", properties: { connector_id: { type: "string", enum: ["openai", "gemini", "flow", "elevenlabs", "capcut", "claude", "youtube"] } }, required: ["connector_id"], additionalProperties: false }
   },
   {
     name: "nexora_youtube_channel_get",
