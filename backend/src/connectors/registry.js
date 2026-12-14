@@ -1,14 +1,17 @@
+// Provider catalog for the NEXORA Connector Hub.
+// A connector is never marked connected until its provider-specific handshake succeeds.
 const definitions = [
-  { id: "youtube", name: "YouTube", status: "not_configured", auth: "google-oauth", capabilities: ["channel.read", "videos.list", "videos.upload", "comments.list", "comments.reply"], note: "Requires a Google OAuth client and YouTube Data API project configuration." },
-  { id: "openai", name: "OpenAI", status: "not_configured", auth: "provider-authorization", capabilities: ["text.generate"], note: "A server-side OpenAI integration credential is required; a ChatGPT subscription is not an API credential." },
-  { id: "gemini", name: "Gemini", status: "not_configured", auth: "provider-authorization", capabilities: ["text.generate"], note: "Requires an authorized Gemini API integration." },
-  { id: "capcut", name: "CapCut", status: "unsupported", auth: "official-integration-required", capabilities: [], note: "No supported official creator API/MCP endpoint has been configured. Do not simulate a successful connection." },
-  { id: "elevenlabs", name: "ElevenLabs", status: "not_configured", auth: "provider-authorization", capabilities: ["speech.synthesize"], note: "Requires an authorized ElevenLabs API integration." }
+  { id: "openai", name: "ChatGPT", provider: "OpenAI", status: "not_configured", auth: "server-side-provider-auth", capabilities: ["text.generate"], note: "Uses the OpenAI developer API from the backend; a ChatGPT subscription does not include API access." },
+  { id: "gemini", name: "Gemini", provider: "Google", status: "not_configured", auth: "server-side-provider-auth", capabilities: ["text.generate", "video.generate"], note: "Uses Google's developer integration. Video generation is through the Gemini API/Veo, not a direct Flow app connector." },
+  { id: "flow", name: "Google Flow", provider: "Google", status: "not_configured", auth: "official-integration-required", capabilities: [], note: "No direct public Flow connector has been configured. Veo developer API access is separate from the Flow app." },
+  { id: "elevenlabs", name: "ElevenLabs", provider: "ElevenLabs", status: "not_configured", auth: "server-side-provider-auth", capabilities: ["speech.synthesize"], note: "Official API integration; credentials must remain on the backend." },
+  { id: "capcut", name: "CapCut", provider: "ByteDance", status: "unsupported", auth: "official-integration-required", capabilities: [], note: "No verified public creator connector endpoint is configured. Do not simulate a successful connection." },
+  { id: "claude", name: "Claude AI", provider: "Anthropic", status: "not_configured", auth: "server-side-provider-auth", capabilities: ["text.generate", "tool.use"], note: "Uses the Claude developer API. Video editing requires a separate authorized editing tool; Claude API itself is not a video editor." }
 ];
 
 export function listConnectors() {
-  return definitions.map(({ id, name, status, auth, capabilities, note }) => ({
-    id, name, status, auth, capabilities: [...capabilities], note
+  return definitions.map(({ id, name, provider, status, auth, capabilities, note }) => ({
+    id, name, provider, status, auth, capabilities: [...capabilities], note
   }));
 }
 
@@ -19,5 +22,5 @@ export function getConnector(id) {
 export function getConnectorStatus(id) {
   const item = getConnector(id);
   if (!item) return null;
-  return { id: item.id, name: item.name, status: item.status, connected: false, capabilities: [...item.capabilities], note: item.note };
+  return { id: item.id, name: item.name, provider: item.provider, status: item.status, connected: false, capabilities: [...item.capabilities], note: item.note };
 }
