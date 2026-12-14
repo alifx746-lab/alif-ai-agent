@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import { routeChat } from "./services/ai-router.js";
 import { handleMcpRequest } from "./connectors/mcp.js";
 import { listConnectors, getConnectorStatus } from "./connectors/registry.js";
+import { getOpenAIConnectionStatus, verifyOpenAIConnection } from "./connectors/openai.js";
 import {
   createYouTubeAuthorizationUrl, completeYouTubeAuthorization,
   getYouTubeConnectionStatus, disconnectYouTube
@@ -19,7 +20,7 @@ app.use(express.json({ limit: "32kb" }));
 function requireConnectorAccess(req, res, next) {
   const expected = process.env.NEXORA_CONNECTOR_ACCESS_TOKEN;
   if (!expected) return res.status(503).json({ error: "Connector access is not configured. Set NEXORA_CONNECTOR_ACCESS_TOKEN on the backend." });
-  const supplied = req.get("authorization")?.replace(/^Bearer\s+/i, "");
+  const supplied = req.get("authorization")?.replace(/^Bearer\\s+/i, "");
   if (!supplied || supplied !== expected) return res.status(401).json({ error: "Connector authorization required." });
   next();
 }
@@ -48,9 +49,20 @@ app.get("/api/status", (_req, res) => res.json({ ok: true, service: "NEXORA AI B
 app.get("/api/connectors", (_req, res) => res.json({ connectors: listConnectors() }));
 app.get("/api/connectors/:id", async (req, res) => {
   if (req.params.id === "youtube") return res.json(await getYouTubeConnectionStatus());
+  if (req.params.id === "openai") return res.json(getOpenAIConnectionStatus());
   const status = getConnectorStatus(req.params.id);
   if (!status) return res.status(404).json({ error: "Unknown connector." });
   return res.json(status);
+});
+
+// Verify OpenAI credentials without returning the key or generating billable output.
+app.post("/api/connectors/openai/verify", requireConnectorAccess, async (_req, res) => {
+  try {
+    return res.json(await verifyOpenAIConnection());
+  } catch (error) {
+    const status = error.code === "OPENAI_NOT_CONFIGURED" ? 503 : 502;
+    return res.status(status).json({ error: error.message });
+  }
 });
 
 // Create an OAuth URL. The app must call this endpoint with its connector access token.
@@ -109,7 +121,16 @@ app.post("/api/chat", async (req, res) => {
     const { message, provider = "auto" } = req.body ?? {};
     if (typeof message !== "string" || !message.trim()) return res.status(400).json({ error: "A non-empty message is required." });
     if (message.length > 8000) return res.status(413).json({ error: "Message is too long (maximum 8000 characters)." });
-    if (provider !== "auto" && !["gemini", "groq", "openrouter"].includes(provider)) return res.status(400).json({ error: "Unsupported provider." });
+    if (provider !== "auto" && !["openai", "gemini", "groq", "openrouter"].includes(provider)) return res.status(400).json({ error: "Unsupported provider." });
+    if (provider === "openai" && !process.env.NEXORA_CONNECTOR_ACCESS_TOKEN) {
+      return res.status(503).json({ error: "OpenAI requests are disabled until connector access is secured." });
+    }
+    if (provider === "openai") {
+      const supplied = req.get("authorization")?.replace(/^Bearer\\s+/i, "");
+      if (!supplied || supplied !== process.env.NEXORA_CONNECTOR_ACCESS_TOKEN) {
+        return res.status(401).json({ error: "Connector authorization required." });
+      }
+    }
     const result = await routeChat(message.trim(), provider);
     return res.json(result);
   } catch (error) {
