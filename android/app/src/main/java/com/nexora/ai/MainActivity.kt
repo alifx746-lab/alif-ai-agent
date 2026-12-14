@@ -425,7 +425,7 @@ private fun ConnectorCenter(onSelect: (String) -> Unit) {
             override fun onResponse(call: Call, response: Response) {
                 val code = response.code
                 val body = response.use { it.body?.string().orEmpty() }
-                val connected = response.isSuccessful && body.contains("\\"connected\\":true")
+                val connected = response.isSuccessful && body.contains("\"connected\":true")
                 mainHandler.post {
                     isVerifyingChatGpt = false
                     chatGptStatus = when {
