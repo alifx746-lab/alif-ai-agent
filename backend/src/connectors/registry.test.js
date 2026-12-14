@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { listConnectors, getConnectorStatus } from "./registry.js";
 import { handleMcpRequest } from "./mcp.js";
 
-test("connector registry exposes the five requested services without false connected states", () => {
+test("connector registry exposes the six requested AI/creator services without false connected states", () => {
   const connectors = listConnectors();
-  assert.deepEqual(connectors.map((item) => item.id), ["youtube", "openai", "gemini", "capcut", "elevenlabs"]);
+  assert.deepEqual(connectors.map((item) => item.id), ["openai", "gemini", "flow", "elevenlabs", "capcut", "claude"]);
   assert.ok(connectors.every((item) => item.status !== "connected"));
-  assert.equal(getConnectorStatus("youtube").connected, false);
+  assert.equal(getConnectorStatus("capcut").status, "unsupported");
+  assert.equal(getConnectorStatus("claude").connected, false);
 });
 
 test("MCP initialize advertises the NEXORA Connector Hub", async () => {
@@ -21,7 +22,7 @@ test("MCP tools/list and tools/call work", async () => {
   assert.ok(tools.result.tools.some((tool) => tool.name === "nexora_youtube_channel_get"));
   const call = await handleMcpRequest({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "nexora_connectors_list", arguments: {} } });
   assert.equal(call.result.isError, false);
-  assert.match(call.result.content[0].text, /youtube/);
+  assert.match(call.result.content[0].text, /claude/);
 });
 
 test("unknown tools are rejected", async () => {
