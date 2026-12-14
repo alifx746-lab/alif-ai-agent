@@ -1,4 +1,5 @@
 import { listConnectors, getConnectorStatus } from "./registry.js";
+import { getOpenAIConnectionStatus } from "./openai.js";
 import { getYouTubeConnectionStatus } from "./youtube-oauth.js";
 import { getMyYouTubeChannel } from "./youtube-api.js";
 
@@ -50,6 +51,7 @@ export async function handleMcpRequest(body) {
     if (name === "nexora_connectors_list") return toolResult(id, listConnectors());
     if (name === "nexora_connector_status") {
       if (args.connector_id === "youtube") return toolResult(id, await getYouTubeConnectionStatus());
+      if (args.connector_id === "openai") return toolResult(id, getOpenAIConnectionStatus());
       const status = getConnectorStatus(args.connector_id);
       if (!status) return toolResult(id, "Unknown connector id.", true);
       return toolResult(id, status);
