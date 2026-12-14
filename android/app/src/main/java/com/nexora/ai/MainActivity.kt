@@ -189,7 +189,7 @@ private fun WelcomeHero(onOpen: () -> Unit) {
 private fun OverviewSection() {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
         MetricCard("ACTIVE AGENTS", "02", "Shorts + Long", Icons.Default.Hub, Accent, Modifier.weight(1f))
-        MetricCard("CONNECTED APPS", "00/05", "Setup pending", Icons.Default.Link, Cyan, Modifier.weight(1f))
+        MetricCard("AI CONNECTORS", "00/06", "Setup pending", Icons.Default.Link, Cyan, Modifier.weight(1f))
         MetricCard("TODAY'S VIDEOS", "00", "Not started", Icons.Default.PlayCircle, Color(0xFFFFB86B), Modifier.weight(1f))
     }
 }
@@ -258,11 +258,12 @@ private fun AgentCard(title: String, subtitle: String, description: String, icon
 @Composable
 private fun ConnectorGrid(onSelect: (String) -> Unit) {
     val apps = listOf(
-        ConnectorItem("YouTube", Icons.Default.PlayCircle, Color(0xFFFF7777)),
         ConnectorItem("ChatGPT", Icons.Default.AutoAwesome, Color(0xFF6ED6B5)),
         ConnectorItem("Gemini", Icons.Default.Brightness5, Color(0xFF91A8FF)),
+        ConnectorItem("Flow", Icons.Default.Movie, Color(0xFF72B7FF)),
+        ConnectorItem("ElevenLabs", Icons.Default.Mic, Color(0xFFC5A1FF)),
         ConnectorItem("CapCut", Icons.Default.Movie, Color(0xFFE2E8F5)),
-        ConnectorItem("ElevenLabs", Icons.Default.Mic, Color(0xFFC5A1FF))
+        ConnectorItem("Claude AI", Icons.Default.AutoAwesome, Color(0xFFD7A47B))
     )
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         apps.chunked(2).forEach { rowItems ->
@@ -403,11 +404,12 @@ private fun ConnectorCenter(onSelect: (String) -> Unit) {
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
     val apps = listOf(
-        ConnectorItem("YouTube", Icons.Default.PlayCircle, Color(0xFFFF7777)),
         ConnectorItem("ChatGPT", Icons.Default.AutoAwesome, Color(0xFF6ED6B5)),
         ConnectorItem("Gemini", Icons.Default.Brightness5, Color(0xFF91A8FF)),
+        ConnectorItem("Flow", Icons.Default.Movie, Color(0xFF72B7FF)),
+        ConnectorItem("ElevenLabs", Icons.Default.Mic, Color(0xFFC5A1FF)),
         ConnectorItem("CapCut", Icons.Default.Movie, Color(0xFFE2E8F5)),
-        ConnectorItem("ElevenLabs", Icons.Default.Mic, Color(0xFFC5A1FF))
+        ConnectorItem("Claude AI", Icons.Default.AutoAwesome, Color(0xFFD7A47B))
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Surface(
@@ -470,13 +472,13 @@ private fun ConnectorCenter(onSelect: (String) -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(app.name, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Text("Not connected • Setup required", color = TextMuted, fontSize = 10.sp)
+                    Text(if (app.name == "CapCut") "Official integration unavailable" else "Not connected • Setup required", color = TextMuted, fontSize = 10.sp)
                 }
                 TextButton(onClick = { onSelect(app.name) }) { Text("Connect", color = Accent, fontSize = 11.sp) }
             }
         }
         Surface(color = Color(0xFF19263B), shape = RoundedCornerShape(14.dp)) {
-            Text("নোট: এখানে এখন সংযোগের তালিকা ও অবস্থা দেখানো হচ্ছে। বাস্তব OAuth/API সংযোগ আলাদা করে যোগ ও পরীক্ষা করতে হবে; কোনো সার্ভিসকে connected দেখানো হচ্ছে না।", color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp, modifier = Modifier.padding(13.dp))
+            Text("নোট: YouTube অ্যাকাউন্ট আলাদা YouTube OAuth Connector দিয়ে যুক্ত হবে। এই ছয়টি AI/Creator connector এখন catalog-এ আছে; provider authorization ও বাস্তব action আলাদাভাবে সম্পন্ন না হওয়া পর্যন্ত connected দেখানো হবে না। CapCut-এর verified official integration এখনো নেই।", color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp, modifier = Modifier.padding(13.dp))
         }
     }
 }
