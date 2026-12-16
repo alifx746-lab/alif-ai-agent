@@ -52,7 +52,7 @@ class TaskWorker(c: Context, params: WorkerParameters) : CoroutineWorker(c, para
             ?: return Result.success()
         val result = Agent.handle(applicationContext,
             "For the app ${app.label}: ${inputData.getString("cmd")}", scheduled = true)
-        notify(applicationContext, result, 100 + inputData.getInt("id", 0))
+        showResultNotification(applicationContext, result, 100 + inputData.getInt("id", 0))
         return Result.success()
     }
 }
