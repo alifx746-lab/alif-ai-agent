@@ -181,4 +181,3 @@ private fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit)
         Text(label, Modifier.weight(1f))
         Switch(checked, onChange)
     }
-}
