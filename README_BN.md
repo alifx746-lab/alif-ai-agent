@@ -11,6 +11,7 @@
 Node.js LTS, Android Studio ও Android SDK ইনস্টল করুন। এরপর:
 ```bash
 npm install
+npm run prepare:web
 npm run android:add
 npm run android:sync
 npm run android:open
