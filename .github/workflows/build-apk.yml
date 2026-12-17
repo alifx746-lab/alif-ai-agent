@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'NEXORA-AI.zip'
+      - 'gemini-fix.patch'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
@@ -25,13 +26,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify and extract project ZIP
+      - name: Verify, extract and apply Gemini-only fix
         shell: bash
         run: |
           set -euo pipefail
           test -f NEXORA-AI.zip
+          test -f gemini-fix.patch
           mkdir -p extracted
           unzip -q NEXORA-AI.zip -d extracted
+          (cd extracted && patch -p1 --forward < "$GITHUB_WORKSPACE/gemini-fix.patch")
           PROJECT_FILE="$(find extracted -type f -name settings.gradle.kts -print -quit)"
           if [ -z "$PROJECT_FILE" ]; then
             PROJECT_FILE="$(find extracted -type f -name settings.gradle -print -quit)"
