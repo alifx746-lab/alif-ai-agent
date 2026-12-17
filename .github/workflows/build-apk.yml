@@ -44,6 +44,9 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
+      - name: Apply NEXORA YEA app icon
+        run: node scripts/set-android-icon.mjs
+
       - name: Sync Capacitor
         run: npx cap sync android
 
