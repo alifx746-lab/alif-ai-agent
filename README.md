@@ -9,7 +9,7 @@ HTML5, CSS3, Vanilla JavaScript ES modules, LocalStorage, Service Worker, Web Ap
 Serve this directory over HTTP: `npx serve .`. Open the local URL. On Android use HTTPS hosting and install the PWA, or package with Capacitor.
 
 ## Android
-Install Node.js LTS, Android Studio and Android SDK. Run `npm install`, `npm run android:add`, `npm run android:sync`, then `npm run android:open`. Generate the native Android project on first use.
+Install Node.js LTS, Android Studio and Android SDK. Run `npm install`, `npm run prepare:web`, `npm run android:add`, `npm run android:sync`, then `npm run android:open`. The prepare step copies the web app into Capacitor's configured `www/` directory. Generate the native Android project on first use.
 
 ## Owner authority
 Plans require approval. Production stage dependencies are enforced. Final approval is explicit. No external publishing connector is implemented in v1.0.
