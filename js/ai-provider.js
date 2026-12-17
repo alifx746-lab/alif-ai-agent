@@ -1,0 +1,2 @@
+// Provider adapter boundary. No API key is bundled; no network request is made in v1.0.
+export class AIProvider{constructor({provider='none',model='',apiKey=''}={}){this.provider=provider;this.model=model;this.apiKey=apiKey}getConfigured(){return this.provider!=='none'&&!!this.model&&!!this.apiKey}async test(){return{ok:false,message:'Provider transport is not implemented. Offline features remain available.'}}async generate(){return{ok:false,source:'local-template',message:'AI unavailable; no AI-generated result is claimed.'}}}
