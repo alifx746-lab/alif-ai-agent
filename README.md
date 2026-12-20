@@ -1,21 +1,30 @@
-# Short Video Agent v1.0
+# NEXORA AI Training Agent
 
-Offline-first, mobile-first short video production management PWA with owner-controlled approvals, team/task management, production workspaces, local reports, memory, audit history and JSON backup/restore.
+Gemini-powered control plane for the NEXORA Bengali model-training project.
 
-## Stack
-HTML5, CSS3, Vanilla JavaScript ES modules, LocalStorage, Service Worker, Web App Manifest and Capacitor-ready Android configuration.
+## Current status
+- Backend foundation and health endpoint.
+- Gemini chat adapter using a server-side API key.
+- Training bridge contract is intentionally **not connected yet**.
+- No arbitrary shell/Python execution endpoint.
+- Colab, Google Drive, PostgreSQL, and Qdrant integrations require separately configured, least-privilege credentials and approval.
+
+## Requirements
+- Node.js 20+
+- Gemini API key (Google AI Studio)
+- A long random `NEXORA_API_TOKEN`
 
 ## Run
-Serve this directory over HTTP: `npx serve .`. Open the local URL. On Android use HTTPS hosting and install the PWA, or package with Capacitor.
+1. Copy `.env.example` to `.env`.
+2. Set `GEMINI_API_KEY` and `NEXORA_API_TOKEN`.
+3. Run `npm install` then `npm start`.
 
-## Android
-Install Node.js LTS, Android Studio and Android SDK. Run `npm install`, `npm run prepare:web`, `npm run android:add`, `npm run android:sync`, then `npm run android:open`. The prepare step copies the web app into Capacitor's configured `www/` directory. Generate the native Android project on first use.
+## API
+- `GET /health` — service status (no secrets returned)
+- `POST /api/chat` — authenticated Gemini chat
+- `GET /api/training/status` — reports bridge connection state
 
-## Owner authority
-Plans require approval. Production stage dependencies are enforced. Final approval is explicit. No external publishing connector is implemented in v1.0.
+All API routes except health require `Authorization: Bearer <NEXORA_API_TOKEN>`.
 
-## AI transparency
-Planning uses local rules/templates. The AI provider adapter is a boundary only; provider transport is not connected. No API key is bundled and no local role is falsely described as a real AI agent.
-
-## Known limitations
-No actual video rendering/editing, Gemini transport, external publishing or analytics API is included yet. LocalStorage is used; export backups regularly. See README_BN.md and tests/test-cases.md.
+## Safety
+Never commit API keys, OAuth tokens, database passwords, or Colab credentials. Training start/stop, file deletion, and checkpoint replacement must require explicit owner approval in a future bridge implementation.

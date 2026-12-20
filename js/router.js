@@ -1,1 +1,0 @@
-export const ROUTES=[['dashboard','ড্যাশবোর্ড','▦'],['manager','AI Manager','✦'],['production','প্রোডাকশন','▶'],['team','টিম','♙'],['planner','প্ল্যানার','▤'],['approvals','অনুমোদন','✓'],['reports','রিপোর্ট','▥'],['memory','মেমোরি','◈'],['history','হিস্ট্রি','◷'],['settings','সেটিংস','⚙']];
