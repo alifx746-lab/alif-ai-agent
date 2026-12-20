@@ -4,7 +4,7 @@ import cors from "cors";
 import { config } from "./config.js";
 import { requireApiToken } from "./middleware/auth.js";
 import { generateReply } from "./services/gemini.js";
-import { getTrainingStatus } from "./services/training-bridge.js";
+import { getTrainingStatus, recordHeartbeat } from "./services/training-bridge.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -17,12 +17,39 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "32kb" }));
 
-app.get("/health", (_req, res) => res.json({
+const health = (_req, res) => res.json({
   ok: true,
   service: "NEXORA AI Training Agent",
   geminiConfigured: Boolean(config.geminiApiKey),
-  trainingBridge: "not_configured"
-}));
+  trainingBridge: getTrainingStatus().state
+});
+app.get("/health", health);
+// Keep compatibility with the existing Render health-check path.
+app.get("/api/status", health);
+
+function requireBridgeToken(req, res, next) {
+  const header = req.get("authorization") || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!config.bridgeToken || token.length !== config.bridgeToken.length) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+  let match = 0;
+  for (let i = 0; i < token.length; i++) match |= token.charCodeAt(i) ^ config.bridgeToken.charCodeAt(i);
+  if (match !== 0) return res.status(401).json({ error: "Unauthorized" });
+  next();
+}
+
+// Colab can only report a limited heartbeat; it cannot execute backend commands.
+app.post("/api/bridge/heartbeat", requireBridgeToken, (req, res) => {
+  const payload = req.body || {};
+  if (payload.gpu !== undefined && typeof payload.gpu !== "string") {
+    return res.status(400).json({ error: "gpu must be a string" });
+  }
+  if (payload.runtime !== undefined && typeof payload.runtime !== "string") {
+    return res.status(400).json({ error: "runtime must be a string" });
+  }
+  return res.json({ ok: true, ...recordHeartbeat(payload) });
+});
 
 app.use("/api", requireApiToken);
 
