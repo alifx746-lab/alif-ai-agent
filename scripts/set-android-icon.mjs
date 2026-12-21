@@ -24,4 +24,4 @@ await writeFile(join(res, 'drawable/nexora_launcher_foreground.xml'), foreground
 await writeFile(join(res, 'values/nexora_icon_colors.xml'), '<resources><color name="nexora_icon_background">#07133D</color></resources>');
 await writeFile(join(res, 'mipmap-anydpi-v26/ic_launcher.xml'), adaptive());
 await writeFile(join(res, 'mipmap-anydpi-v26/ic_launcher_round.xml'), adaptive(true));
-console.log('NEXORA YEA adaptive launcher icons installed.');
+console.log('NEXORA AI adaptive launcher icons installed.');
