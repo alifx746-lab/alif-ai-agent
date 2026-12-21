@@ -1,21 +1,29 @@
-# Short Video Agent v1.0
+# NEXORA AI — Connector Hub
+Mobile-first Bengali-first PWA / Capacitor Android app for connecting Google Colab, GitHub and Google Drive, with an in-app Gemini API key setup.
 
-Offline-first, mobile-first short video production management PWA with owner-controlled approvals, team/task management, production workspaces, local reports, memory, audit history and JSON backup/restore.
+## Features
+- Connector dashboard and permission selection UI.
+- OAuth handoff through the existing Render backend.
+- Gemini API key entry, optional device-local persistence, connection test and chat.
+- Backend URL configuration and health check.
+- Activity history and responsive mobile layout.
 
-## Stack
-HTML5, CSS3, Vanilla JavaScript ES modules, LocalStorage, Service Worker, Web App Manifest and Capacitor-ready Android configuration.
+## Important integration contract
+OAuth start endpoints expected by this client:
+- POST /api/connectors/colab/start
+- POST /api/connectors/github/start
+- POST /api/connectors/drive/start
+Each endpoint accepts {permissions, return_url} and returns {auth_url}. After OAuth, redirect to the app with ?connected=true&provider=colab|github|drive&account=...
+The backend must validate state/PKCE, enforce scopes, securely store refresh tokens and implement disconnect/status routes. Until those backend endpoints are implemented, connector sign-in will report the backend error rather than showing a false connected state.
 
-## Run
-Serve this directory over HTTP: `npx serve .`. Open the local URL. On Android use HTTPS hosting and install the PWA, or package with Capacitor.
+## Gemini key
+The key is entered in the app, tested against Gemini API, and can optionally be stored in this browser's localStorage on the device. Local browser storage is not encrypted; do not save on a shared device. Never commit an API key to GitHub or embed it in an APK.
 
-## Android
-Install Node.js LTS, Android Studio and Android SDK. Run `npm install`, `npm run prepare:web`, `npm run android:add`, `npm run android:sync`, then `npm run android:open`. The prepare step copies the web app into Capacitor's configured `www/` directory. Generate the native Android project on first use.
+## Android build
+npm install
+npm run prepare:web
+npm run android:add
+npm run android:sync
+npm run android:open
 
-## Owner authority
-Plans require approval. Production stage dependencies are enforced. Final approval is explicit. No external publishing connector is implemented in v1.0.
-
-## AI transparency
-Planning uses local rules/templates. The AI provider adapter is a boundary only; provider transport is not connected. No API key is bundled and no local role is falsely described as a real AI agent.
-
-## Known limitations
-No actual video rendering/editing, Gemini transport, external publishing or analytics API is included yet. LocalStorage is used; export backups regularly. See README_BN.md and tests/test-cases.md.
+Created by Mahmudul Hasan Alif.

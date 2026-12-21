@@ -1,34 +1,25 @@
-# Short Video Agent v1.0 — বাংলা নির্দেশিকা
+# NEXORA AI — Connector Hub
+এটি Google Colab, GitHub ও Google Drive সংযুক্ত করার জন্য মোবাইল-ফ্রেন্ডলি App।
 
-এটি একটি Offline-first Short Video Production Office।
+## অন্তর্ভুক্ত
+- Connector Dashboard ও Permission Selection
+- Existing Render Backend দিয়ে OAuth Sign-in শুরু করার ব্যবস্থা
+- App-এর ভিতরে Gemini API Key যোগ ও Test
+- Gemini AI Assistant
+- Backend URL Settings ও Health Check
+- Activity History এবং Android Capacitor build support
 
-## চালানো
-1. ZIP extract করুন।
-2. PWA/offline cache-এর জন্য HTTP server চালান: `npx serve .`
-3. Browser-এ local URL খুলুন। Android Chrome-এ HTTPS hosting থেকে খুলে Install app ব্যবহার করুন।
+## Backend প্রয়োজন
+প্রতিটি Connector-এর জন্য POST /api/connectors/{colab|github|drive}/start endpoint প্রয়োজন। Request: {permissions, return_url}; response: {auth_url}। Backend-এ OAuth state/PKCE validation, token encryption, status ও disconnect endpoint তৈরি না হওয়া পর্যন্ত বাস্তব OAuth connection সম্পন্ন হবে না। App ভুয়া Connected status দেখায় না।
 
-## Android APK
-Node.js LTS, Android Studio ও Android SDK ইনস্টল করুন। এরপর:
-```bash
+## Gemini API Key
+Settings থেকে Key দিন এবং Test & Save চাপুন। চাইলে শুধু নিজের ডিভাইসের browser storage-এ save করতে পারবেন। Browser storage encrypted নয়; shared device-এ save করবেন না। API Key GitHub-এ commit করবেন না।
+
+## Android
 npm install
 npm run prepare:web
 npm run android:add
 npm run android:sync
 npm run android:open
-```
-Android Studio-তে Gradle sync করে Build > Build APK(s) নির্বাচন করুন। প্রথমবার Capacitor native Android project তৈরি হবে।
 
-## মডিউল
-Dashboard, AI Manager, Production workspace, Team, Planner, Approvals, Reports, Memory, History, Settings এবং Backup/Restore।
-
-## Owner authority
-Major plan approval ছাড়া শুরু হয় না। Final work approval রাখা হয়েছে। এই সংস্করণে external publishing connector নেই; কোনো public publish action চালানো হয় না।
-
-## AI সীমাবদ্ধতা
-Planner স্থানীয় নিয়মভিত্তিক। Gemini বা অন্য AI provider-এর transport এখনো সংযুক্ত নয়। কোনো API key source code-এ নেই এবং local template-কে AI output বলা হয় না।
-
-## ডেটা
-LocalStorage-এ ডেটা থাকে। নিয়মিত JSON backup নিন। Sensitive তথ্য সংরক্ষণের আগে অনুমতি নিন।
-
-## Testing
-`tests/test-cases.md` অনুসারে manual test করুন।
+Created by Mahmudul Hasan Alif.

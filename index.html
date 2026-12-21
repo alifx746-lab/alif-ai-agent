@@ -1,3 +1,33 @@
 <!doctype html>
-<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101522"><meta name="description" content="NEXORA YEA — Creator Operations"><link rel="manifest" href="manifest.json"><link rel="stylesheet" href="css/themes.css"><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/responsive.css"><title>NEXORA YEA</title></head>
-<body><div class="app-shell"><aside class="sidebar"><div class="brand"><img class="brand-icon" src="assets/icons/nexora-icon.svg" alt=""><div><b>NEXORA YEA</b><small>CREATOR OPERATIONS</small></div><button class="icon-btn sidebar-close" id="sidebarClose" aria-label="Close menu">✕</button></div><div class="owner-chip"><span class="avatar">O</span><div><b>Owner Workspace</b><small>সর্বোচ্চ নিয়ন্ত্রণ আপনার</small></div></div><nav id="sideNav"></nav><div class="sidebar-bottom"><span class="online-dot" id="connectionDot"></span><span id="connectionText">অনলাইন</span><button class="icon-btn" id="themeToggle">◐</button></div></aside><button class="sidebar-backdrop" id="sidebarBackdrop" aria-label="Close navigation" hidden></button><main class="main-area"><header class="topbar"><button class="icon-btn mobile-menu" id="menuToggle">☰</button><div><small class="eyebrow">YOUR CREATOR OPERATIONS</small><h1 id="pageTitle">ড্যাশবোর্ড</h1></div><div class="top-actions"><span class="date-label" id="todayLabel"></span><button class="btn btn-primary" data-action="new-video">＋ নতুন ভিডিও</button></div></header><section id="view" class="view"></section></main></div><nav class="bottom-nav" id="bottomNav"></nav><dialog id="modal" class="modal"><form method="dialog" class="modal-card" id="modalForm"><div class="modal-head"><h2 id="modalTitle">নতুন আইটেম</h2><button class="icon-btn" value="cancel">✕</button></div><div id="modalBody"></div><div class="modal-actions"><button class="btn btn-ghost" value="cancel">বাতিল</button><button class="btn btn-primary" id="modalSave" value="default">সংরক্ষণ</button></div></form></dialog><div class="toast-region" id="toastRegion"></div><script type="module" src="js/app.js"></script></body></html>
+<html lang="bn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d1c"><meta name="description" content="NEXORA AI Connector Hub">
+<link rel="manifest" href="manifest.json"><link rel="stylesheet" href="css/themes.css"><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/responsive.css">
+<title>NEXORA AI — Connector Hub</title>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar" id="sidebar">
+  <div class="brand"><div class="brand-mark">N</div><div><b>NEXORA AI</b><small>CONNECTOR HUB</small></div><button class="icon-btn sidebar-close" id="sidebarClose" aria-label="Close">×</button></div>
+  <div class="profile"><div class="avatar">N</div><div><b>Personal Workspace</b><small>আপনার AI Control Center</small></div></div>
+  <nav class="nav" id="nav">
+    <button class="nav-item active" data-page="overview"><span>⌂</span> Overview</button>
+    <button class="nav-item" data-page="connectors"><span>⌘</span> Connectors</button>
+    <button class="nav-item" data-page="assistant"><span>✦</span> AI Assistant</button>
+    <button class="nav-item" data-page="settings"><span>⚙</span> Settings</button>
+    <button class="nav-item" data-page="activity"><span>◷</span> Activity</button>
+  </nav>
+  <div class="sidebar-footer"><span class="status-dot"></span><span id="backendStatus">Backend not tested</span></div>
+</aside>
+<div class="scrim" id="scrim"></div>
+<main class="main">
+<header class="topbar"><button class="icon-btn menu-btn" id="menuBtn">☰</button><div><small class="eyebrow">YOUR CONNECTED WORKSPACE</small><h1 id="pageHeading">Overview</h1></div><div class="topbar-right"><span class="online-pill"><i></i> Workspace</span><div class="avatar small">N</div></div></header>
+<section class="content" id="pageContent"></section>
+<footer>Created by Mahmudul Hasan Alif <span>·</span> NEXORA AI</footer>
+</main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<dialog id="permissionDialog" class="dialog"><form method="dialog" id="permissionForm"><div class="dialog-head"><div><small class="eyebrow">CONNECT ACCOUNT</small><h2 id="permissionTitle">Connector permissions</h2></div><button class="icon-btn" value="cancel" aria-label="Close">×</button></div><p id="permissionDescription" class="muted">যে Access প্রয়োজন সেটি নির্বাচন করুন। Provider-এর OAuth screen-এ চূড়ান্ত অনুমতি দিতে হবে।</p><div id="permissionOptions" class="permission-options"></div><div class="dialog-actions"><button class="btn secondary" value="cancel">Cancel</button><button class="btn primary" id="authorizeBtn" value="default">Continue to Sign in <span>↗</span></button></div></form></dialog>
+<script type="module" src="js/app.js"></script>
+</body></html>
