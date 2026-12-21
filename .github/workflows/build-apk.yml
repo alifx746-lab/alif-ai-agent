@@ -31,6 +31,8 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Install Node dependencies
         run: npm install
+      - name: Run automated tests
+        run: npm test
       - name: Prepare web assets
         run: npm run prepare:web
       - name: Add Android platform
