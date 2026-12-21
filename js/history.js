@@ -1,1 +1,0 @@
-import{getState}from'./storage.js';export const getHistory=()=>getState().history;
